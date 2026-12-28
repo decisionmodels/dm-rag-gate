@@ -305,3 +305,50 @@ test("Legacy token and quota survive import and concurrent checks through separa
   assert.equal(exhausted.status, 429);
   assert.equal((await recordProUsage(exhausted.workspace)).status, 429);
 });
+
+test("Paid Stripe return activates a workspace and reveals the bearer only once", {
+  skip: !process.env.DATABASE_URL && "Set DATABASE_URL to a disposable PostgreSQL database",
+}, async () => {
+  await initializeProStore();
+  const suffix = Date.now();
+  const sessionId = `cs_test_stripe_return_${suffix}`;
+  const start = Math.floor(Date.now() / 1000);
+  const subscription = {
+    id: `sub_test_stripe_return_${suffix}`,
+    status: "active",
+    items: { data: [{ current_period_start: start, current_period_end: start + 86400 }] },
+  };
+  const stripeClient = {
+    checkout: { sessions: { retrieve: async (id) => {
+      assert.equal(id, sessionId);
+      return {
+        id,
+        customer: "cus_test_stripe_return",
+        metadata: { app: "dm-rag-evidence" },
+        mode: "subscription",
+        status: "complete",
+        payment_status: "paid",
+        subscription,
+      };
+    } } },
+  };
+  const server = http.createServer(createApp({ stripeClient, dmApiKey: "", evalData: null }));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const url = `${base}/checkout/success?session_id=${sessionId}`;
+
+  try {
+    const first = await fetch(url);
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get("cache-control"), "no-store");
+    const match = (await first.text()).match(/rg_pro_[a-f0-9]{48}/);
+    assert.ok(match);
+    assert.equal((await verifyProToken(match[0])).ok, true);
+
+    const retry = await fetch(url);
+    assert.equal(retry.status, 200);
+    assert.doesNotMatch(await retry.text(), /rg_pro_[a-f0-9]{48}/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

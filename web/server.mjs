@@ -85,7 +85,10 @@ export function createApp(options = {}) {
 
     try {
       if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
-        const sub = event.data.object;
+        const eventSubscription = event.data.object;
+        const sub = event.type === "customer.subscription.updated"
+          ? await stripe.subscriptions.retrieve(eventSubscription.id)
+          : eventSubscription;
         await applySubscriptionLifecycleUpdate({
           subscriptionId: sub.id,
           status: sub.status,
@@ -454,12 +457,10 @@ export function createApp(options = {}) {
           // non-fatal best-effort metadata sync
         }
       }
-      const emailDomain = email.includes("@") ? email.split("@")[1] : null;
       const prov = await provisionWorkspaceForSession({
         sessionId: session.id,
         customerId,
         subscriptionId: subId,
-        emailDomain,
         ...subscriptionPeriod(subObj || {}),
         subscriptionStatus: subObj?.status || "active",
         termsVersion,
