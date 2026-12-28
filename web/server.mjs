@@ -114,12 +114,10 @@ export function createApp(options = {}) {
               // non-fatal best-effort metadata sync
             }
           }
-          const email = session.customer_details?.email || "";
           await provisionWorkspaceForSession({
             sessionId: session.id,
             customerId,
             subscriptionId: subId,
-            emailDomain: email.includes("@") ? email.split("@")[1] : null,
             ...subscriptionPeriod(sub),
             subscriptionStatus: sub.status,
             termsVersion,
@@ -456,7 +454,6 @@ export function createApp(options = {}) {
           // non-fatal best-effort metadata sync
         }
       }
-      const email = session.customer_details?.email || "";
       const emailDomain = email.includes("@") ? email.split("@")[1] : null;
       const prov = await provisionWorkspaceForSession({
         sessionId: session.id,

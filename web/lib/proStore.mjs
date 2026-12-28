@@ -85,7 +85,6 @@ export async function provisionWorkspaceForSession({
   sessionId,
   customerId,
   subscriptionId,
-  emailDomain = null,
   periodStart = null,
   periodEnd = null,
   subscriptionStatus = "active",
@@ -102,7 +101,6 @@ export async function provisionWorkspaceForSession({
     stripe_customer_id: customerId || null,
     stripe_subscription_id: subscriptionId || null,
     subscription_status: subscriptionStatus,
-    email_domain: emailDomain,
     plan: "pro_50k",
     monthly_quota: 50000,
     used_in_period: 0,
@@ -116,7 +114,6 @@ export async function provisionWorkspaceForSession({
       channel: "stripe_checkout_clickwrap",
     },
     created_at: nowIso,
-    token_prefix: null,
     token_hash: null,
     token_issued: false,
     active: ACTIVE_SUBSCRIPTION_STATUSES.has(subscriptionStatus),
@@ -139,7 +136,6 @@ export async function provisionWorkspaceForSession({
     let raw_token = null;
     if (!deferReveal && !record.token_issued) {
       raw_token = `rg_pro_${crypto.randomBytes(24).toString("hex")}`;
-      record.token_prefix = raw_token.slice(0, 14);
       record.token_hash = hashToken(raw_token);
       record.token_issued = true;
     }

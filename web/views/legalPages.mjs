@@ -87,7 +87,7 @@ export function renderPrivacyPage() {
 
         <h2>5. Stripe Checkout &amp; Pro Workspace Billing</h2>
         <p>
-          When you subscribe to the Hosted Pro Workspace (€49/month net), payment processing and VAT invoicing are handled by <strong>Stripe Payments Europe, Ltd.</strong> We store only your Stripe customer/subscription IDs, subscription status and billing period timestamps, workspace ID, versioned legal/DPA acceptance record (<code>RAG-GATE-1.0</code> / <code>DM-DPA-1.4</code> + UTC timestamp), per-period check count, and a SHA-256 hash of your API bearer token. Statutory tax and invoice records are retained per German commercial/tax law (HGB/AO).
+          When you subscribe to the Hosted Pro Workspace (€49/month net), payment processing and VAT invoicing are handled by <strong>Stripe Payments Europe, Ltd.</strong> For workspace access we store your Stripe Checkout session, customer and subscription IDs, subscription status and billing period timestamps, workspace ID, versioned legal/DPA acceptance record (<code>RAG-GATE-1.0</code> / <code>DM-DPA-1.4</code> + UTC timestamp), per-period check count, and a SHA-256 hash of your API bearer token. Statutory tax and invoice records are retained per German commercial/tax law (HGB/AO).
         </p>
 
         <h2>6. Data Processing Agreement (AVV / GDPR Art. 28)</h2>

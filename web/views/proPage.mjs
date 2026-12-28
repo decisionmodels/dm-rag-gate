@@ -131,7 +131,7 @@ export function renderCheckoutSuccessPage({ ok, error, workspace, rawToken }) {
             </div>`
               : `
             <div class="info-card" style="margin:16px 0;">
-              <p style="margin:0;">This checkout session was already provisioned (token prefix <code>${escapeHtml(workspace.token_prefix)}…</code>). If you need a token rotation or missed the initial display, email <a href="mailto:info@decisionmodels.io">info@decisionmodels.io</a> with workspace ID <code>${escapeHtml(workspace.workspace_id)}</code>.</p>
+              <p style="margin:0;">This checkout session was already provisioned. If you need a token rotation or missed the initial display, email <a href="mailto:info@decisionmodels.io">info@decisionmodels.io</a> with workspace ID <code>${escapeHtml(workspace.workspace_id)}</code>.</p>
             </div>`
           }
           <h2>Quickstart Request</h2>
