@@ -69,11 +69,21 @@ const res = await checkRagEvidence({
 
 `eval/dataset_50.json` contains 50 bilingual (English + German) support, SaaS billing, API docs, e-commerce withdrawal, and GDPR cases (25 faithfully supported / 25 ungrounded or contradicted).
 
+**Measured live on 2026-12-28 (`reax-1.5` EU-TEE, `support_threshold=0.72`, `contradiction_threshold=0.35`):**
+
+| Metric | `dm-rag-gate` (`reax-1.5` EU-TEE) | Lexical Baseline |
+| --- | ---: | ---: |
+| Ungrounded / contradicted caught | **25 / 25 (100.0%)** | 25 / 25 (100.0%) |
+| Supported answers passed (`send`) | **25 / 25 (100.0%)** | 21 / 25 (84.0%) |
+| Overall accuracy | **50 / 50 (100.0%)** | 46 / 50 (92.0%) |
+| End-to-end latency (p50 / p95) | **506 ms / 661 ms** | — |
+| Avg input tokens / check | **353.8** (~$0.0145 / €0.0127 per 1,000 checks) | — |
+
 ```bash
 DECISIONMODELS_API_KEY="s1_live_..." python3 eval/run_eval.py
 ```
 
-Measured live results are stored in [`eval/results.json`](eval/results.json).
+Full per-case receipts are committed in [`eval/results.json`](eval/results.json).
 
 ## License
 
