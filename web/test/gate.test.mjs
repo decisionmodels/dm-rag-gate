@@ -197,3 +197,40 @@ test("M7 proStore enforces Stripe subscription deactivation and billing-period q
   assert.equal(v3.status, 402);
   assert.equal(v3.reason, "subscription_inactive");
 });
+
+test("Webhook-before-success-redirect preserves one-time token reveal for customer", async () => {
+  const sid = `cs_test_webhook_first_${Date.now()}`;
+  const subId = `sub_test_wf_${Date.now()}`;
+  // 1. Webhook arrives first with deferReveal=true
+  const whProv = provisionWorkspaceForSession({
+    sessionId: sid,
+    customerId: "cus_wf_1",
+    subscriptionId: subId,
+    deferReveal: true,
+  });
+  assert.equal(whProv.existing, false);
+  assert.equal(whProv.raw_token, null);
+
+  // 2. Customer lands on /checkout/success -> gets the token ONCE
+  const page1 = provisionWorkspaceForSession({
+    sessionId: sid,
+    customerId: "cus_wf_1",
+    subscriptionId: subId,
+    deferReveal: false,
+  });
+  assert.equal(page1.existing, true);
+  assert.match(page1.raw_token || "", /^rg_pro_/);
+
+  // 3. Token works for authentication
+  const check = await verifyProToken(page1.raw_token);
+  assert.equal(check.ok, true);
+
+  // 4. Reloading /checkout/success never reveals the token a second time
+  const page2 = provisionWorkspaceForSession({
+    sessionId: sid,
+    customerId: "cus_wf_1",
+    subscriptionId: subId,
+    deferReveal: false,
+  });
+  assert.equal(page2.raw_token, null);
+});

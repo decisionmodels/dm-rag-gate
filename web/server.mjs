@@ -112,6 +112,7 @@ export function createApp(options = {}) {
             termsVersion: session.metadata?.terms_version || CURRENT_TERMS_VERSION,
             dpaVersion: session.metadata?.dpa_version || CURRENT_DPA_VERSION,
             termsAcceptedAt: session.metadata?.terms_accepted_utc || null,
+            deferReveal: true,
           });
         }
       }

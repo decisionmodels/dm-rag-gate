@@ -5,10 +5,22 @@ import path from "node:path";
 const DATA_DIR = process.env.DATA_DIR || path.resolve("./data");
 const STORE_FILE = path.join(DATA_DIR, "pro-workspaces.json");
 const SUBSCRIPTION_CACHE_TTL_MS = 5 * 60 * 1000;
+const PENDING_REVEAL_TTL_MS = 30 * 60 * 1000;
 const ACTIVE_SUBSCRIPTION_STATUSES = new Set(["active", "trialing"]);
 
 export const CURRENT_TERMS_VERSION = "RAG-GATE-1.0";
 export const CURRENT_DPA_VERSION = "DM-DPA-1.4";
+
+// Ephemeral in-memory one-time reveal map for webhook-before-redirect race:
+// Map<sessionId, { token: string, expiresAt: number }>
+// Never persisted to disk so raw tokens never touch the filesystem.
+const pendingReveals = new Map();
+
+function purgeExpiredReveals(nowMs = Date.now()) {
+  for (const [sid, entry] of pendingReveals.entries()) {
+    if (entry.expiresAt <= nowMs) pendingReveals.delete(sid);
+  }
+}
 
 function loadStore() {
   try {
@@ -50,10 +62,33 @@ export function provisionWorkspaceForSession({
   termsVersion = CURRENT_TERMS_VERSION,
   dpaVersion = CURRENT_DPA_VERSION,
   termsAcceptedAt = null,
+  deferReveal = false,
 }) {
+  purgeExpiredReveals();
+
   if (store.by_session[sessionId]) {
-    return { existing: true, workspace: store.by_session[sessionId] };
+    const existingMeta = store.by_session[sessionId];
+    // Update subscription metadata if webhook arrived after or with fresher period info
+    if (subscriptionId && store.by_subscription[subscriptionId]) {
+      applySubscriptionLifecycleUpdate({
+        subscriptionId,
+        status: subscriptionStatus,
+        periodStart,
+        periodEnd,
+      });
+    }
+    // If webhook pre-provisioned with deferReveal=true, deliver the one-time token on first /checkout/success visit
+    let revealedToken = null;
+    if (!deferReveal && pendingReveals.has(sessionId)) {
+      const entry = pendingReveals.get(sessionId);
+      pendingReveals.delete(sessionId);
+      if (entry && entry.expiresAt > Date.now()) {
+        revealedToken = entry.token;
+      }
+    }
+    return { existing: true, workspace: existingMeta, raw_token: revealedToken };
   }
+
   const nowIso = new Date().toISOString();
   const token = `rg_pro_${crypto.randomBytes(24).toString("hex")}`;
   const tokenHash = hashToken(token);
@@ -95,6 +130,11 @@ export function provisionWorkspaceForSession({
     store.by_subscription[subscriptionId] = tokenHash;
   }
   saveStore();
+
+  if (deferReveal) {
+    pendingReveals.set(sessionId, { token, expiresAt: Date.now() + PENDING_REVEAL_TTL_MS });
+    return { existing: false, workspace: record, raw_token: null };
+  }
   return { existing: false, workspace: record, raw_token: token };
 }
 
@@ -124,7 +164,6 @@ export async function verifyProToken(token, { stripe = null, nowMs = Date.now() 
   const rec = store.by_token_hash[hashToken(token)];
   if (!rec) return null;
 
-  // Reconcile subscription status & exact billing period against Stripe when cache TTL expires or period rolled over
   const periodExpired = rec.period_end && nowMs / 1000 >= rec.period_end;
   const cacheStale = !rec.last_stripe_sync_ms || nowMs - rec.last_stripe_sync_ms > SUBSCRIPTION_CACHE_TTL_MS;
 
@@ -143,7 +182,6 @@ export async function verifyProToken(token, { stripe = null, nowMs = Date.now() 
       rec.last_stripe_sync_ms = nowMs;
       saveStore();
     } catch {
-      // If Stripe is briefly unreachable and period hasn't expired, keep cached state; if period expired, require sync
       if (periodExpired) {
         return { ok: false, status: 503, reason: "subscription_sync_unavailable", workspace: rec };
       }
@@ -154,7 +192,6 @@ export async function verifyProToken(token, { stripe = null, nowMs = Date.now() 
     return { ok: false, status: 402, reason: "subscription_inactive", workspace: rec };
   }
 
-  // Backward compat if an old record had used_this_month
   if (typeof rec.used_in_period !== "number") {
     rec.used_in_period = Number(rec.used_this_month || 0);
   }
