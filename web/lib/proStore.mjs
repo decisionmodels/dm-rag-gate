@@ -18,14 +18,17 @@ function database() {
 }
 
 export async function initializeProStore() {
-  await database().query(`
-    CREATE TABLE IF NOT EXISTS pro_workspaces (
-      session_id text PRIMARY KEY,
-      subscription_id text UNIQUE,
-      token_hash text UNIQUE,
-      record jsonb NOT NULL
-    )
-  `);
+  await transaction(async (client) => {
+    await client.query("SELECT pg_advisory_xact_lock(1)");
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS pro_workspaces (
+        session_id text PRIMARY KEY,
+        subscription_id text UNIQUE,
+        token_hash text UNIQUE,
+        record jsonb NOT NULL
+      )
+    `);
+  });
 }
 
 async function transaction(fn) {
@@ -55,7 +58,9 @@ export function subscriptionPeriod(subscription) {
   };
 }
 
-function updateLifecycle(record, { status, periodStart, periodEnd }) {
+function updateLifecycle(record, { status, periodStart, periodEnd, eventCreated }) {
+  if (record.subscription_status === "canceled" && status !== "canceled") return;
+  if (eventCreated && eventCreated < (record.last_stripe_event_created || 0)) return;
   if (periodStart && Number(periodStart) < Number(record.period_start)) return;
   if (periodStart && Number(periodStart) !== Number(record.period_start)) {
     record.period_start = Number(periodStart);
@@ -65,6 +70,7 @@ function updateLifecycle(record, { status, periodStart, periodEnd }) {
   record.subscription_status = status || record.subscription_status;
   record.active = ACTIVE_SUBSCRIPTION_STATUSES.has(record.subscription_status);
   record.last_stripe_sync_ms = Date.now();
+  if (eventCreated) record.last_stripe_event_created = eventCreated;
 }
 
 async function save(client, record) {
@@ -118,13 +124,15 @@ export async function provisionWorkspaceForSession({
 
   return transaction(async (client) => {
     const inserted = await client.query(
-      "INSERT INTO pro_workspaces (session_id, subscription_id, record) VALUES ($1,$2,$3) ON CONFLICT (session_id) DO NOTHING",
+      "INSERT INTO pro_workspaces (session_id, subscription_id, record) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING",
       [sessionId, subscriptionId || null, initial]
     );
     const existing = inserted.rowCount === 0;
-    const { rows: [{ record }] } = await client.query(
+    const { rows: [row] } = await client.query(
       "SELECT record FROM pro_workspaces WHERE session_id=$1 FOR UPDATE", [sessionId]
     );
+    if (!row) throw new Error("Subscription is already linked to a different Checkout session");
+    const { record } = row;
     record.stripe_customer_id ||= customerId || null;
     record.stripe_subscription_id ||= subscriptionId || null;
 
@@ -140,14 +148,14 @@ export async function provisionWorkspaceForSession({
   });
 }
 
-export async function applySubscriptionLifecycleUpdate({ subscriptionId, status, periodStart, periodEnd }) {
+export async function applySubscriptionLifecycleUpdate({ subscriptionId, status, periodStart, periodEnd, eventCreated }) {
   if (!subscriptionId) return false;
   return transaction(async (client) => {
     const { rows: [row] } = await client.query(
       "SELECT record FROM pro_workspaces WHERE subscription_id=$1 FOR UPDATE", [subscriptionId]
     );
     if (!row) return false;
-    updateLifecycle(row.record, { status, periodStart, periodEnd });
+    updateLifecycle(row.record, { status, periodStart, periodEnd, eventCreated });
     await save(client, row.record);
     return true;
   });
@@ -175,6 +183,7 @@ export async function verifyProToken(token, { stripe = null, nowMs = Date.now() 
     try {
       sub = await stripe.subscriptions.retrieve(record.stripe_subscription_id);
     } catch {
+      if (!periodExpired) return checkWorkspace(record);
       return { ok: false, status: 503, reason: "subscription_sync_unavailable", workspace: record };
     }
     record = await transaction(async (client) => {
@@ -202,6 +211,17 @@ export async function recordProUsage(workspace) {
     record.used_in_period += 1;
     await save(client, record);
     return verified;
+  });
+}
+
+export async function refundProUsage(workspace) {
+  await transaction(async (client) => {
+    const { rows: [row] } = await client.query(
+      "SELECT record FROM pro_workspaces WHERE token_hash=$1 FOR UPDATE", [workspace.token_hash]
+    );
+    if (!row || row.record.period_start !== workspace.period_start) return;
+    row.record.used_in_period = Math.max(0, row.record.used_in_period - 1);
+    await save(client, row.record);
   });
 }
 

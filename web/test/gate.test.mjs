@@ -12,6 +12,7 @@ import {
   initializeProStore,
   provisionWorkspaceForSession,
   recordProUsage,
+  refundProUsage,
   verifyProToken,
 } from "../lib/proStore.mjs";
 import { createApp } from "../server.mjs";
@@ -189,6 +190,8 @@ test("M7 proStore enforces Stripe subscription deactivation and billing-period q
   assert.equal(v1.ok, true);
   const used = await recordProUsage(v1.workspace);
   assert.equal(used.workspace.used_in_period, 1);
+  await refundProUsage(used.workspace);
+  assert.equal((await verifyProToken(token)).workspace.used_in_period, 0);
 
   // Period rollover resets usage to 0
   const p2Start = p1End;
@@ -204,6 +207,8 @@ test("M7 proStore enforces Stripe subscription deactivation and billing-period q
   assert.equal(v3.ok, false);
   assert.equal(v3.status, 402);
   assert.equal(v3.reason, "subscription_inactive");
+  await applySubscriptionLifecycleUpdate({ subscriptionId: subId, status: "active", periodStart: p2Start });
+  assert.equal((await verifyProToken(token)).status, 402);
 });
 
 test("Webhook-before-success-redirect preserves one-time token reveal", {
@@ -244,6 +249,13 @@ test("Webhook-before-success-redirect preserves one-time token reveal", {
     deferReveal: false,
   });
   assert.equal(page2.raw_token, null);
+  const concurrent = { sessionId: sid + "_parallel", subscriptionId: subId + "_parallel" };
+  const reveals = await Promise.all([
+    provisionWorkspaceForSession({ ...concurrent, deferReveal: true }),
+    provisionWorkspaceForSession(concurrent),
+    provisionWorkspaceForSession(concurrent),
+  ]);
+  assert.equal(reveals.filter(({ raw_token }) => raw_token).length, 1);
 });
 
 test("Legacy token and quota survive import and concurrent checks through separate processes", {
@@ -259,6 +271,7 @@ test("Legacy token and quota survive import and concurrent checks through separa
     workspace_id: issue.workspace.workspace_id + "_legacy",
     stripe_session_id: issue.workspace.stripe_session_id + "_legacy",
     stripe_subscription_id: issue.workspace.stripe_subscription_id + "_legacy",
+    monthly_quota: 15,
   };
   // Only a token hash enters the import. The original seed row uses a different token.
   const token = issue.raw_token + "_legacy";
@@ -287,5 +300,8 @@ test("Legacy token and quota survive import and concurrent checks through separa
   };
   await runCheck();
   await Promise.all([runCheck(), runCheck()]);
-  assert.equal((await verifyProToken(token)).workspace.used_in_period, 15);
+  const exhausted = await verifyProToken(token);
+  assert.equal(exhausted.workspace.used_in_period, 15);
+  assert.equal(exhausted.status, 429);
+  assert.equal((await recordProUsage(exhausted.workspace)).status, 429);
 });

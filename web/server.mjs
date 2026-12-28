@@ -16,6 +16,7 @@ import {
   initializeProStore,
   provisionWorkspaceForSession,
   recordProUsage,
+  refundProUsage,
   subscriptionPeriod,
   verifyProToken,
 } from "./lib/proStore.mjs";
@@ -88,9 +89,10 @@ export function createApp(options = {}) {
         await applySubscriptionLifecycleUpdate({
           subscriptionId: sub.id,
           status: sub.status,
+          eventCreated: event.created,
           ...subscriptionPeriod(sub),
         });
-      } else if (event.type === "checkout.session.completed") {
+      } else if (["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type)) {
         const session = event.data.object;
         if (session?.metadata?.app === "dm-rag-evidence" && checkoutPaid(session) && session.subscription) {
           const subId = typeof session.subscription === "string" ? session.subscription : session.subscription.id;
@@ -156,6 +158,7 @@ export function createApp(options = {}) {
       tier: "eu",
       tee_key_configured: Boolean(dmApiKey),
       stripe_configured: Boolean(stripe),
+      stripe_webhook_configured: Boolean(stripeWebhookSecret),
       pro_storage: process.env.DATABASE_URL ? "postgres" : "unconfigured",
       eval_loaded: Boolean(evalData),
       started_at: STARTED_AT,
@@ -323,8 +326,18 @@ export function createApp(options = {}) {
       return res.status(Number(err.status) || 400).json({ error: err.message, code: err.code || "invalid_input" });
     }
 
+    let usage;
     try {
-      const result = await runEvidenceGate({
+      usage = await recordProUsage(verified.workspace);
+    } catch {
+      return res.status(503).json({ error: "Pro workspace temporarily unavailable." });
+    }
+    if (!usage.ok) return sendProFailure(res, usage);
+    const workspace = usage.workspace;
+
+    let result;
+    try {
+      result = await runEvidenceGate({
         passages,
         answer,
         apiKey: dmApiKey,
@@ -332,25 +345,22 @@ export function createApp(options = {}) {
         contradictionThreshold: contradiction_threshold,
         fetchImpl,
       });
-      let usage;
-      try {
-        usage = await recordProUsage(verified.workspace);
-      } catch {
-        return res.status(503).json({ error: "Pro workspace temporarily unavailable." });
-      }
-      if (!usage.ok) return sendProFailure(res, usage);
-      const workspace = usage.workspace;
-      res.setHeader(
-        "X-Workspace-Quota-Remaining",
-        String(Math.max(0, workspace.monthly_quota - workspace.used_in_period))
-      );
-      if (workspace.period_end) {
-        res.setHeader("X-Workspace-Period-End", new Date(workspace.period_end * 1000).toISOString());
-      }
-      return res.json(result);
     } catch (err) {
+      try {
+        await refundProUsage(workspace);
+      } catch {
+        console.error("Could not restore a Pro workspace quota reservation");
+      }
       return res.status(Number(err.status) || 500).json({ error: err.message || "Verification failed." });
     }
+    res.setHeader(
+      "X-Workspace-Quota-Remaining",
+      String(Math.max(0, workspace.monthly_quota - workspace.used_in_period))
+    );
+    if (workspace.period_end) {
+      res.setHeader("X-Workspace-Period-End", new Date(workspace.period_end * 1000).toISOString());
+    }
+    return res.json(result);
   });
 
   // Stripe Checkout Session (Hosted Pro €49/mo net)
@@ -368,6 +378,8 @@ export function createApp(options = {}) {
     try {
       const session = await stripe.checkout.sessions.create({
         mode: "subscription",
+        // In the absence of a live event destination, fulfill on the synchronous card return.
+        payment_method_types: ["card"],
         line_items: [{ price: stripePriceId, quantity: 1 }],
         automatic_tax: { enabled: true },
         tax_id_collection: { enabled: true },
@@ -414,10 +426,14 @@ export function createApp(options = {}) {
       const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
       if (session.metadata?.app !== "dm-rag-evidence" || session.mode !== "subscription" ||
           !session.subscription || !checkoutPaid(session)) {
-        return res.status(402).send(
+        const pending = session.metadata?.app === "dm-rag-evidence" &&
+          session.status === "complete" && session.payment_status === "unpaid";
+        return res.status(pending ? 202 : 402).send(
           renderCheckoutSuccessPage({
             ok: false,
-            error: `Checkout session status is '${session.status}' (payment: '${session.payment_status}').`,
+            error: pending
+              ? "Stripe is processing your payment. Return to this page after Stripe confirms it to activate your workspace."
+              : "Stripe has not confirmed an eligible payment for this workspace.",
           })
         );
       }
