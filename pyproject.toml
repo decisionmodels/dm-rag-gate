@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dm-rag-gate"
+version = "0.1.0"
+description = "EU-TEE RAG Evidence & Citation Gate powered by Decision Models reax-1.5 — sentence-level supported/contradicted/unsupported probabilities and send/regenerate/escalate routing."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Decision Models", email = "info@decisionmodels.io" }]
+requires-python = ">=3.9"
+keywords = ["rag", "hallucination", "citation", "grounding", "decision-models", "tee", "langchain", "llamaindex", "patronus-lynx-alternative"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://evidence.decisionmodels.io"
+Repository = "https://github.com/decisionmodels/dm-rag-gate"
+Documentation = "https://evidence.decisionmodels.io/rag-hallucination-check-api"
+
+[tool.setuptools.packages.find]
+include = ["dm_rag_gate*"]

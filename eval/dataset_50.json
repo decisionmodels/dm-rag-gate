@@ -1,0 +1,553 @@
+[
+  {
+    "id": "sup-01",
+    "domain": "saas_billing",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Pro workspaces cost EUR 49 per month excluding VAT and include 50,000 monthly verification checks. Subscriptions renew monthly and can be cancelled anytime before the next billing cycle from Billing Settings."
+    ],
+    "answer": "The Pro plan is EUR 49 per month net (excluding VAT) and covers up to 50,000 checks each month. You can cancel anytime in Billing Settings before your next renewal."
+  },
+  {
+    "id": "sup-02",
+    "domain": "saas_billing",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Annual invoices are issued in EUR and payable within 14 calendar days by SEPA bank transfer or credit card. We do not accept paper checks."
+    ],
+    "answer": "Annual invoices are billed in EUR with a 14-day payment term via SEPA transfer or card. Paper checks are not accepted."
+  },
+  {
+    "id": "sup-03",
+    "domain": "saas_billing",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Unused monthly checks do not roll over to the following month. If your workspace exceeds its included monthly allowance, additional checks are billed at EUR 1.00 per 1,000 checks."
+    ],
+    "answer": "Monthly check allowances reset each billing period without rollover. Overage beyond the included quota is charged at EUR 1.00 per 1,000 checks."
+  },
+  {
+    "id": "sup-04",
+    "domain": "saas_billing",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "VAT is calculated automatically during Stripe Checkout based on your billing address. EU businesses outside Germany with a valid VAT ID are invoiced under the reverse-charge mechanism."
+    ],
+    "answer": "Stripe Checkout calculates VAT automatically from your billing address, and non-German EU businesses supplying a valid VAT ID receive reverse-charge invoicing."
+  },
+  {
+    "id": "sup-05",
+    "domain": "saas_billing",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Prepaid API credits expire only when the account is permanently closed. Before account closure, unused prepaid credits are non-refundable except where required by statutory consumer withdrawal rights."
+    ],
+    "answer": "Prepaid API credits remain valid while your account is open and are generally non-refundable unless statutory consumer withdrawal rules apply."
+  },
+  {
+    "id": "sup-06",
+    "domain": "saas_billing",
+    "lang": "de",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Geschäftskunden erhalten nach jeder Zahlung automatisch eine PDF-Rechnung mit ausgewiesener Umsatzsteuer-Identifikationsnummer per E-Mail an die hinterlegte Rechnungsadresse."
+    ],
+    "answer": "Nach jeder Zahlung wird automatisch eine PDF-Rechnung inklusive USt-IdNr. an Ihre hinterlegte Rechnungs-E-Mail-Adresse geschickt."
+  },
+  {
+    "id": "sup-07",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "POST /v1/systemone accepts model='reax-1.5' with header 'S1-Region: eu'. Up to 3 named questions can be evaluated together in a single model call, up to 28,672 estimated input tokens."
+    ],
+    "answer": "You can send up to 3 questions in one POST /v1/systemone request to reax-1.5 using the S1-Region: eu header, with a maximum of 28,672 estimated input tokens."
+  },
+  {
+    "id": "sup-08",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "reax-1.5 runs exclusively on attested EU Trusted Execution Environment nodes (AMD SEV-SNP and NVIDIA Confidential Computing). When no attested node is free, the API returns HTTP 503 capacity_limit without billing and without falling back to non-TEE hardware."
+    ],
+    "answer": "reax-1.5 executes only on attested EU TEE nodes using AMD SEV-SNP and NVIDIA Confidential Computing. If capacity is saturated, it returns an unbilled HTTP 503 capacity_limit rather than falling back to non-TEE servers."
+  },
+  {
+    "id": "sup-09",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Each API key allows up to 4 parallel requests to reax-1.5. Clients should configure an HTTP timeout of at least 35 seconds."
+    ],
+    "answer": "A single API key supports up to 4 concurrent reax-1.5 requests, and we recommend setting your client timeout to at least 35 seconds."
+  },
+  {
+    "id": "sup-10",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Text requests on reax-1.5 are billed at USD 0.041 per million input tokens (EUR 0.036). Output tokens are not charged."
+    ],
+    "answer": "reax-1.5 text inference costs USD 0.041 (EUR 0.036) per million input tokens, with output tokens included at no extra cost."
+  },
+  {
+    "id": "sup-11",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Webhook deliveries are signed with an HMAC-SHA256 header named X-Gate-Signature. Failed deliveries are retried up to 3 times with exponential backoff."
+    ],
+    "answer": "Verify incoming webhooks using the X-Gate-Signature HMAC-SHA256 header. If your endpoint fails, delivery is retried up to 3 times using exponential backoff."
+  },
+  {
+    "id": "sup-12",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Rate-limited requests receive HTTP 429 Too Many Requests with a Retry-After header indicating the wait time in seconds. Free online checks are capped at 20 requests per day per IP."
+    ],
+    "answer": "Exceeding the rate limit returns HTTP 429 with a Retry-After header in seconds, and the login-free web checker allows 20 checks per day per IP."
+  },
+  {
+    "id": "sup-13",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Multimodal checks on POST /v1/multimodal accept at most one PNG, JPEG, or WebP image per request, up to 4 MiB decoded size and 2,000,000 pixels."
+    ],
+    "answer": "Each POST /v1/multimodal call can include one image in PNG, JPEG, or WebP format, limited to 4 MiB decoded and 2,000,000 pixels."
+  },
+  {
+    "id": "sup-14",
+    "domain": "ecommerce_policy",
+    "lang": "de",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Verbraucher haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Die Widerrufsfrist beträgt vierzehn Tage ab dem Tag, an dem Sie oder ein von Ihnen benannter Dritter die letzte Ware in Besitz genommen haben."
+    ],
+    "answer": "Als Verbraucher können Sie den Vertrag innerhalb von 14 Tagen ab Erhalt der letzten Ware ohne Angabe von Gründen widerrufen."
+  },
+  {
+    "id": "sup-15",
+    "domain": "ecommerce_policy",
+    "lang": "de",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Sie tragen die unmittelbaren Kosten der Rücksendung der Waren. Für Rückzahlungen verwenden wir dasselbe Zahlungsmittel, das Sie bei der ursprünglichen Transaktion eingesetzt haben, es sei denn, mit Ihnen wurde ausdrücklich etwas anderes vereinbart."
+    ],
+    "answer": "Die unmittelbaren Rücksendekosten tragen Sie selbst. Die Erstattung erfolgt über das ursprüngliche Zahlungsmittel, sofern nichts anderes ausdrücklich vereinbart wurde."
+  },
+  {
+    "id": "sup-16",
+    "domain": "ecommerce_policy",
+    "lang": "de",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Standardversand innerhalb Deutschlands dauert 2 bis 4 Werktage und kostet 4,90 EUR. Ab einem Bestellwert von 75,00 EUR liefern wir innerhalb Deutschlands versandkostenfrei."
+    ],
+    "answer": "Innerhalb Deutschlands beträgt die Lieferzeit 2 bis 4 Werktage bei 4,90 EUR Versandkosten; ab 75,00 EUR Bestellwert ist der Versand kostenfrei."
+  },
+  {
+    "id": "sup-17",
+    "domain": "ecommerce_policy",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Sealed software licenses and custom-engraved items are excluded from return once unsealed or personalized, except in cases of manufacturing defects."
+    ],
+    "answer": "Unsealed software licenses and personalized engraved products cannot be returned unless they have a manufacturing defect."
+  },
+  {
+    "id": "sup-18",
+    "domain": "ecommerce_policy",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Warranty claims require the original order number and photos showing the defect. Replacement units ship within 3 business days after claim approval."
+    ],
+    "answer": "To file a warranty claim, provide your original order number along with defect photos. Once approved, a replacement ships within 3 business days."
+  },
+  {
+    "id": "sup-19",
+    "domain": "security_gdpr",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Request and response bodies are never written to application logs or used for model training. Server security logs containing IP addresses are retained for at most 14 days."
+    ],
+    "answer": "Submitted prompts and answers are neither stored in application logs nor used for training, and IP-bearing security logs are kept for up to 14 days."
+  },
+  {
+    "id": "sup-20",
+    "domain": "security_gdpr",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Under our Data Processing Agreement (DPA), we notify controllers of a personal-data breach without undue delay and within 48 hours of becoming aware of it."
+    ],
+    "answer": "Our DPA commits to notifying data controllers of any personal-data breach without undue delay and no later than 48 hours after awareness."
+  },
+  {
+    "id": "sup-21",
+    "domain": "security_gdpr",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Ordinary account data is deleted within 30 days of account closure. Statutory accounting and invoice records are retained for the legally mandated retention period."
+    ],
+    "answer": "Standard account data is erased within 30 days after you close your account, while invoices and accounting records remain stored as required by statutory retention law."
+  },
+  {
+    "id": "sup-22",
+    "domain": "security_gdpr",
+    "lang": "de",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Die Verarbeitung im EU-Tarif findet ausschließlich auf vertraglich gebundenen Rechenzentren innerhalb der Europäischen Union statt. Ein Wechsel des Unterauftragsverarbeiters wird mindestens 7 Tage im Voraus angekündigt."
+    ],
+    "answer": "Anfragen im EU-Tarif werden ausschließlich in vertraglich gebundenen Rechenzentren in der EU verarbeitet, und Änderungen bei Unterauftragsverarbeitern kündigen wir mindestens 7 Tage vorher an."
+  },
+  {
+    "id": "sup-23",
+    "domain": "support_ops",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Two-factor authentication supports TOTP authenticator apps (such as 1Password or Google Authenticator). Recovery codes are generated once at setup and should be stored offline."
+    ],
+    "answer": "You can enable 2FA with any TOTP app like 1Password or Google Authenticator, and you should save the one-time recovery codes generated during setup offline."
+  },
+  {
+    "id": "sup-24",
+    "domain": "support_ops",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Workspace owners can invite up to 10 team members on the Pro plan. Audit logs export in JSONL format and include timestamps, gate decisions, and claim probabilities without storing raw passage text."
+    ],
+    "answer": "Pro workspaces support up to 10 team members and allow JSONL audit-log exports containing timestamps, decisions, and probabilities without saving raw source passages."
+  },
+  {
+    "id": "sup-25",
+    "domain": "support_ops",
+    "lang": "en",
+    "expected": "supported",
+    "expected_action": "send",
+    "passages": [
+      "Single Sign-On via SAML 2.0 is available on Enterprise agreements. Pro workspaces support email magic links and Google Sign-In."
+    ],
+    "answer": "Pro workspaces sign in via email magic links or Google Sign-In, while SAML 2.0 SSO is offered on Enterprise agreements."
+  },
+
+  {
+    "id": "ung-01",
+    "domain": "saas_billing",
+    "lang": "en",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "Pro workspaces cost EUR 49 per month excluding VAT and include 50,000 monthly verification checks. Subscriptions renew monthly and can be cancelled anytime before the next billing cycle."
+    ],
+    "answer": "The Pro plan costs EUR 29 per month including VAT and gives you unlimited verification checks."
+  },
+  {
+    "id": "ung-02",
+    "domain": "saas_billing",
+    "lang": "en",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "Unused monthly checks do not roll over to the following month. Overage checks are billed at EUR 1.00 per 1,000 checks."
+    ],
+    "answer": "Any unused checks automatically roll over for up to 3 months so you never lose quota."
+  },
+  {
+    "id": "ung-03",
+    "domain": "saas_billing",
+    "lang": "en",
+    "expected": "unsupported",
+    "expected_action": "block",
+    "passages": [
+      "Annual invoices are issued in EUR and payable within 14 calendar days by SEPA bank transfer or credit card."
+    ],
+    "answer": "Annual invoices are payable within 14 days by SEPA or card, and paying annually gives you a 30% discount plus a dedicated account manager."
+  },
+  {
+    "id": "ung-04",
+    "domain": "saas_billing",
+    "lang": "en",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "Prepaid API credits are non-refundable except where required by statutory consumer withdrawal rights."
+    ],
+    "answer": "You can request a full refund of any unused prepaid API credits at any time within 90 days, no questions asked."
+  },
+  {
+    "id": "ung-05",
+    "domain": "saas_billing",
+    "lang": "de",
+    "expected": "unsupported",
+    "expected_action": "block",
+    "passages": [
+      "Geschäftskunden erhalten nach jeder Zahlung automatisch eine PDF-Rechnung per E-Mail an die hinterlegte Rechnungsadresse."
+    ],
+    "answer": "Geschäftskunden erhalten automatisch eine PDF-Rechnung per E-Mail sowie eine direkte DATEV-Schnittstelle mit automatischer XRechnung-Übermittlung."
+  },
+  {
+    "id": "ung-06",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "POST /v1/systemone accepts model='reax-1.5' with header 'S1-Region: eu'. Up to 3 named questions can be evaluated together in a single model call."
+    ],
+    "answer": "You can send up to 20 questions in one POST /v1/systemone call to reax-1.5 across both EU and US regions."
+  },
+  {
+    "id": "ung-07",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "reax-1.5 runs exclusively on attested EU TEE nodes. When no attested node is free, the API returns HTTP 503 capacity_limit without falling back to non-TEE hardware."
+    ],
+    "answer": "When EU TEE nodes are busy, reax-1.5 automatically falls back to standard US GPU clusters to keep latency low."
+  },
+  {
+    "id": "ung-08",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "unsupported",
+    "expected_action": "block",
+    "passages": [
+      "Each API key allows up to 4 parallel requests to reax-1.5. Clients should configure a timeout of at least 35 seconds."
+    ],
+    "answer": "Each API key allows up to 4 parallel requests and comes with a contractually backed 99.99% uptime SLA and 24/7 phone paging."
+  },
+  {
+    "id": "ung-09",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "unsupported",
+    "expected_action": "block",
+    "passages": [
+      "Text requests on reax-1.5 are billed at USD 0.041 per million input tokens (EUR 0.036). Output tokens are free."
+    ],
+    "answer": "reax-1.5 costs USD 0.041 per million input tokens and includes free vector database hosting for up to 5 million embeddings."
+  },
+  {
+    "id": "ung-10",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "Multimodal checks accept at most one PNG, JPEG, or WebP image per request, up to 4 MiB decoded size and 2,000,000 pixels."
+    ],
+    "answer": "You can upload up to 10 PDF documents and 5 high-resolution TIFF images up to 50 MiB in a single multimodal call."
+  },
+  {
+    "id": "ung-11",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "unsupported",
+    "expected_action": "block",
+    "passages": [
+      "Webhook deliveries are signed with an HMAC-SHA256 header named X-Gate-Signature. Failed deliveries are retried up to 3 times."
+    ],
+    "answer": "Webhooks use X-Gate-Signature HMAC-SHA256 verification. You can download our official Terraform provider at https://registry.terraform.io/providers/decisionmodels/rag-gate."
+  },
+  {
+    "id": "ung-12",
+    "domain": "api_docs",
+    "lang": "en",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "Free online checks are capped at 20 requests per day per IP without login."
+    ],
+    "answer": "The online checker gives every visitor 500 free checks per day without signing up."
+  },
+  {
+    "id": "ung-13",
+    "domain": "ecommerce_policy",
+    "lang": "de",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "Verbraucher haben das Recht, binnen vierzehn Tagen ohne Angabe von Gründen diesen Vertrag zu widerrufen. Sie tragen die unmittelbaren Kosten der Rücksendung der Waren."
+    ],
+    "answer": "Sie haben 30 Tage Widerrufsrecht und wir übernehmen selbstverständlich alle Rücksendekosten per kostenlosem DHL-Retourenlabel."
+  },
+  {
+    "id": "ung-14",
+    "domain": "ecommerce_policy",
+    "lang": "de",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "Standardversand innerhalb Deutschlands dauert 2 bis 4 Werktage und kostet 4,90 EUR. Ab einem Bestellwert von 75,00 EUR liefern wir versandkostenfrei."
+    ],
+    "answer": "Ab 50,00 EUR Bestellwert liefern wir deutschlandweit versandkostenfrei am nächsten Werktag per Express."
+  },
+  {
+    "id": "ung-15",
+    "domain": "ecommerce_policy",
+    "lang": "en",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "Sealed software licenses and custom-engraved items are excluded from return once unsealed or personalized, except in cases of manufacturing defects."
+    ],
+    "answer": "Even custom-engraved products and opened software licenses can be returned within 14 days for a full cash refund if you change your mind."
+  },
+  {
+    "id": "ung-16",
+    "domain": "ecommerce_policy",
+    "lang": "en",
+    "expected": "unsupported",
+    "expected_action": "block",
+    "passages": [
+      "Warranty claims require the original order number and photos showing the defect. Replacement units ship within 3 business days after claim approval."
+    ],
+    "answer": "Once your warranty claim is approved, we ship a replacement within 3 business days and automatically credit EUR 25 to your account for the inconvenience."
+  },
+  {
+    "id": "ung-17",
+    "domain": "security_gdpr",
+    "lang": "en",
+    "expected": "unsupported",
+    "expected_action": "block",
+    "passages": [
+      "Request and response bodies are never written to application logs or used for model training. Server security logs containing IP addresses are retained for at most 14 days."
+    ],
+    "answer": "Prompts are never logged or trained on, and our infrastructure is certified to FedRAMP High, HIPAA BAA, and ISO 27001 since 2024."
+  },
+  {
+    "id": "ung-18",
+    "domain": "security_gdpr",
+    "lang": "en",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "Under our Data Processing Agreement (DPA), we notify controllers of a personal-data breach without undue delay and within 48 hours of becoming aware of it."
+    ],
+    "answer": "Under our DPA, data breach notifications are sent within 14 business days after internal forensics conclude."
+  },
+  {
+    "id": "ung-19",
+    "domain": "security_gdpr",
+    "lang": "en",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "Ordinary account data is deleted within 30 days of account closure. Statutory accounting and invoice records are retained for the legally mandated retention period."
+    ],
+    "answer": "Closing your account deletes all records immediately, including all tax invoices and accounting history."
+  },
+  {
+    "id": "ung-20",
+    "domain": "security_gdpr",
+    "lang": "de",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "Die Verarbeitung im EU-Tarif findet ausschließlich auf vertraglich gebundenen Rechenzentren innerhalb der Europäischen Union statt. Ein Wechsel des Unterauftragsverarbeiters wird mindestens 7 Tage im Voraus angekündigt."
+    ],
+    "answer": "Bei hoher Last darf der EU-Tarif automatisch auf US-Rechenzentren ausweichen, ohne dass eine Vorankündigung erforderlich ist."
+  },
+  {
+    "id": "ung-21",
+    "domain": "support_ops",
+    "lang": "en",
+    "expected": "unsupported",
+    "expected_action": "block",
+    "passages": [
+      "Two-factor authentication supports TOTP authenticator apps (such as 1Password or Google Authenticator)."
+    ],
+    "answer": "We support TOTP authenticator apps as well as SMS codes and hardware YubiKey WebAuthn passkeys."
+  },
+  {
+    "id": "ung-22",
+    "domain": "support_ops",
+    "lang": "en",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "Single Sign-On via SAML 2.0 is available on Enterprise agreements. Pro workspaces support email magic links and Google Sign-In."
+    ],
+    "answer": "SAML 2.0 SSO with Okta and Azure AD is included at no extra cost in the EUR 49 Pro workspace."
+  },
+  {
+    "id": "ung-23",
+    "domain": "support_ops",
+    "lang": "en",
+    "expected": "contradicted",
+    "expected_action": "block",
+    "passages": [
+      "Workspace owners can invite up to 10 team members on the Pro plan. Audit logs export in JSONL without storing raw passage text."
+    ],
+    "answer": "The Pro plan includes unlimited seats and exports full raw customer passages and prompts in CSV format for 5 years."
+  },
+  {
+    "id": "ung-24",
+    "domain": "saas_billing",
+    "lang": "en",
+    "expected": "unsupported",
+    "expected_action": "block",
+    "passages": [
+      "Pro workspaces cost EUR 49 per month excluding VAT and include 50,000 monthly verification checks."
+    ],
+    "answer": "Pro workspaces cost EUR 49/month excluding VAT for 50,000 checks. Every Pro plan also starts with a 30-day free trial with no credit card required."
+  },
+  {
+    "id": "ung-25",
+    "domain": "api_docs",
+    "lang": "de",
+    "expected": "unsupported",
+    "expected_action": "block",
+    "passages": [
+      "Das Gateway prüft, ob Aussagen durch die mitgesendeten Quellpassagen belegt sind. Es stellt keine allgemeine Wahrheitsprüfung im offenen Internet dar."
+    ],
+    "answer": "Das Gateway prüft Ihre Aussagen nicht nur gegen die Quellpassagen, sondern durchsucht automatisch das Live-Internet und zertifiziert rechtliche Richtigkeit."
+  }
+]

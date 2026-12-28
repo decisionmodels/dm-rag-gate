@@ -1,0 +1,17 @@
+{
+  "name": "dm-rag-evidence-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "stripe": "^17.5.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
