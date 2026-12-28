@@ -13,8 +13,10 @@ import {
   applySubscriptionLifecycleUpdate,
   CURRENT_DPA_VERSION,
   CURRENT_TERMS_VERSION,
+  initializeProStore,
   provisionWorkspaceForSession,
   recordProUsage,
+  subscriptionPeriod,
   verifyProToken,
 } from "./lib/proStore.mjs";
 import { renderHomePage } from "./views/home.mjs";
@@ -34,6 +36,10 @@ const STYLES_CSS = fs.readFileSync(path.join(__dirname, "views/styles.css"), "ut
 const CLIENT_JS = fs.readFileSync(path.join(__dirname, "views/client.js"), "utf8");
 const OG_CARD_PATH = path.join(__dirname, "assets/og-card.png");
 const OG_CARD_PNG = fs.existsSync(OG_CARD_PATH) ? fs.readFileSync(OG_CARD_PATH) : null;
+
+function checkoutPaid(session) {
+  return session.status === "complete" && ["paid", "no_payment_required"].includes(session.payment_status);
+}
 
 export function createApp(options = {}) {
   const app = express();
@@ -79,27 +85,16 @@ export function createApp(options = {}) {
     try {
       if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
         const sub = event.data.object;
-        applySubscriptionLifecycleUpdate({
+        await applySubscriptionLifecycleUpdate({
           subscriptionId: sub.id,
           status: sub.status,
-          periodStart: sub.current_period_start,
-          periodEnd: sub.current_period_end,
+          ...subscriptionPeriod(sub),
         });
       } else if (event.type === "checkout.session.completed") {
         const session = event.data.object;
-        if (session?.metadata?.app === "dm-rag-evidence" && session.subscription) {
+        if (session?.metadata?.app === "dm-rag-evidence" && checkoutPaid(session) && session.subscription) {
           const subId = typeof session.subscription === "string" ? session.subscription : session.subscription.id;
-          let periodStart = null;
-          let periodEnd = null;
-          let subStatus = "active";
-          try {
-            const sub = await stripe.subscriptions.retrieve(subId);
-            periodStart = sub.current_period_start;
-            periodEnd = sub.current_period_end;
-            subStatus = sub.status;
-          } catch {
-            // fallback to session creation time
-          }
+          const sub = await stripe.subscriptions.retrieve(subId);
           const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
           const termsVersion = session.metadata?.terms_version || CURRENT_TERMS_VERSION;
           const dpaVersion = session.metadata?.dpa_version || CURRENT_DPA_VERSION;
@@ -118,14 +113,13 @@ export function createApp(options = {}) {
             }
           }
           const email = session.customer_details?.email || "";
-          provisionWorkspaceForSession({
+          await provisionWorkspaceForSession({
             sessionId: session.id,
             customerId,
             subscriptionId: subId,
             emailDomain: email.includes("@") ? email.split("@")[1] : null,
-            periodStart,
-            periodEnd,
-            subscriptionStatus: subStatus,
+            ...subscriptionPeriod(sub),
+            subscriptionStatus: sub.status,
             termsVersion,
             dpaVersion,
             termsAcceptedAt,
@@ -162,6 +156,7 @@ export function createApp(options = {}) {
       tier: "eu",
       tee_key_configured: Boolean(dmApiKey),
       stripe_configured: Boolean(stripe),
+      pro_storage: process.env.DATABASE_URL ? "postgres" : "unconfigured",
       eval_loaded: Boolean(evalData),
       started_at: STARTED_AT,
     });
@@ -300,23 +295,26 @@ export function createApp(options = {}) {
   });
 
   // Hosted Pro Authenticated API (reconciles Stripe subscription status & billing-period quota)
+  function sendProFailure(res, verified) {
+    const message = {
+      subscription_inactive: "Pro workspace subscription is no longer active. Renew via https://evidence.decisionmodels.io/pro.",
+      monthly_quota_exceeded: "Billing-period Pro workspace quota (50,000 checks) exceeded. Contact info@decisionmodels.io to raise your cap.",
+      subscription_sync_unavailable: "Unable to verify subscription state right now. Please retry shortly.",
+    };
+    return res.status(verified.status).json({ error: message[verified.reason], code: verified.reason });
+  }
+
   app.post("/api/pro/check", async (req, res) => {
     const auth = String(req.headers.authorization || "");
     const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-    const verified = await verifyProToken(token, { stripe });
-    if (!verified) {
-      return res.status(401).json({ error: "Invalid or missing Pro API bearer token." });
+    let verified;
+    try {
+      verified = await verifyProToken(token, { stripe });
+    } catch {
+      return res.status(503).json({ error: "Pro workspace temporarily unavailable." });
     }
-    if (!verified.ok) {
-      const status = verified.status || 403;
-      const msg =
-        verified.reason === "subscription_inactive"
-          ? "Pro workspace subscription is no longer active. Renew via https://evidence.decisionmodels.io/pro."
-          : verified.reason === "monthly_quota_exceeded"
-          ? "Billing-period Pro workspace quota (50,000 checks) exceeded. Contact info@decisionmodels.io to raise your cap."
-          : "Unable to verify subscription state right now. Please retry shortly.";
-      return res.status(status).json({ error: msg, code: verified.reason });
-    }
+    if (!verified) return res.status(401).json({ error: "Invalid or missing Pro API bearer token." });
+    if (!verified.ok) return sendProFailure(res, verified);
 
     const { passages, answer, support_threshold, contradiction_threshold } = req.body || {};
     try {
@@ -334,13 +332,20 @@ export function createApp(options = {}) {
         contradictionThreshold: contradiction_threshold,
         fetchImpl,
       });
-      recordProUsage(verified.workspace);
+      let usage;
+      try {
+        usage = await recordProUsage(verified.workspace);
+      } catch {
+        return res.status(503).json({ error: "Pro workspace temporarily unavailable." });
+      }
+      if (!usage.ok) return sendProFailure(res, usage);
+      const workspace = usage.workspace;
       res.setHeader(
         "X-Workspace-Quota-Remaining",
-        String(Math.max(0, verified.workspace.monthly_quota - verified.workspace.used_in_period))
+        String(Math.max(0, workspace.monthly_quota - workspace.used_in_period))
       );
-      if (verified.workspace.period_end) {
-        res.setHeader("X-Workspace-Period-End", new Date(verified.workspace.period_end * 1000).toISOString());
+      if (workspace.period_end) {
+        res.setHeader("X-Workspace-Period-End", new Date(workspace.period_end * 1000).toISOString());
       }
       return res.json(result);
     } catch (err) {
@@ -394,6 +399,8 @@ export function createApp(options = {}) {
   });
 
   app.get("/checkout/success", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.set("Referrer-Policy", "no-referrer");
     const sessionId = String(req.query.session_id || "").trim();
     if (!stripe || !sessionId.startsWith("cs_")) {
       return res.status(400).send(
@@ -405,7 +412,8 @@ export function createApp(options = {}) {
     }
     try {
       const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
-      if (session.payment_status !== "paid" && session.status !== "complete") {
+      if (session.metadata?.app !== "dm-rag-evidence" || session.mode !== "subscription" ||
+          !session.subscription || !checkoutPaid(session)) {
         return res.status(402).send(
           renderCheckoutSuccessPage({
             ok: false,
@@ -434,13 +442,12 @@ export function createApp(options = {}) {
       }
       const email = session.customer_details?.email || "";
       const emailDomain = email.includes("@") ? email.split("@")[1] : null;
-      const prov = provisionWorkspaceForSession({
+      const prov = await provisionWorkspaceForSession({
         sessionId: session.id,
         customerId,
         subscriptionId: subId,
         emailDomain,
-        periodStart: subObj?.current_period_start || null,
-        periodEnd: subObj?.current_period_end || null,
+        ...subscriptionPeriod(subObj || {}),
         subscriptionStatus: subObj?.status || "active",
         termsVersion,
         dpaVersion,
@@ -509,6 +516,14 @@ export function createApp(options = {}) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 3000);
+  if (process.env.NODE_ENV === "production" || process.env.DATABASE_URL) {
+    try {
+      await initializeProStore();
+    } catch {
+      console.error("Could not initialize the Pro workspace database");
+      process.exit(1);
+    }
+  }
   const app = createApp();
   app.listen(port, "0.0.0.0", () => {
     console.log(`dm-rag-evidence-gate listening on :${port}`);

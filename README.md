@@ -92,3 +92,17 @@ Full per-case receipts are committed in [`eval/results.json`](eval/results.json)
 ## License
 
 MIT License — Decision Models (`productivity-boost.com Betriebs UG (haftungsbeschränkt) & Co. KG`, Passau, Germany).
+
+### Hosted Pro storage
+
+The production web process requires `DATABASE_URL` for PostgreSQL and creates
+its workspace table at startup. The table stores subscription metadata,
+acceptance versions, usage counters and token hashes. It stores no passages or
+answers. Use a disposable PostgreSQL database when running the workspace tests.
+
+```sh
+cd web
+npm ci
+# Set DATABASE_URL to a disposable database before running the full suite.
+npm test
+```

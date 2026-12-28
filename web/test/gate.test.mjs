@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import http from "node:http";
+import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 
 import { checkDeterministicCitations, runEvidenceGate, splitSentences } from "../lib/gate.mjs";
 import {
   applySubscriptionLifecycleUpdate,
+  importLegacyProStore,
+  initializeProStore,
   provisionWorkspaceForSession,
   recordProUsage,
-  reloadStoreForTests,
   verifyProToken,
 } from "../lib/proStore.mjs";
 import { createApp } from "../server.mjs";
@@ -163,10 +167,13 @@ test("SSR routes, SEO metadata, sitemap, robots, and healthz respond cleanly", a
   }
 });
 
-test("M7 proStore enforces Stripe subscription deactivation and billing-period quota rollover", async () => {
+test("M7 proStore enforces Stripe subscription deactivation and billing-period quota rollover", {
+  skip: !process.env.DATABASE_URL && "Set DATABASE_URL to a disposable PostgreSQL database",
+}, async () => {
+  await initializeProStore();
   const p1Start = 1760000000;
   const p1End = p1Start + 30 * 86400;
-  const prov = provisionWorkspaceForSession({
+  const prov = await provisionWorkspaceForSession({
     sessionId: `cs_test_unit_${Date.now()}`,
     customerId: "cus_test_1",
     subscriptionId: `sub_test_unit_${Date.now()}`,
@@ -180,30 +187,33 @@ test("M7 proStore enforces Stripe subscription deactivation and billing-period q
   // Active check passes and increments period usage
   const v1 = await verifyProToken(token, { nowMs: (p1Start + 100) * 1000 });
   assert.equal(v1.ok, true);
-  recordProUsage(v1.workspace);
-  assert.equal(v1.workspace.used_in_period, 1);
+  const used = await recordProUsage(v1.workspace);
+  assert.equal(used.workspace.used_in_period, 1);
 
   // Period rollover resets usage to 0
   const p2Start = p1End;
   const p2End = p2Start + 30 * 86400;
-  applySubscriptionLifecycleUpdate({ subscriptionId: subId, status: "active", periodStart: p2Start, periodEnd: p2End });
+  await applySubscriptionLifecycleUpdate({ subscriptionId: subId, status: "active", periodStart: p2Start, periodEnd: p2End });
   const v2 = await verifyProToken(token, { nowMs: (p2Start + 100) * 1000 });
   assert.equal(v2.ok, true);
   assert.equal(v2.workspace.used_in_period, 0);
 
   // Cancellation immediately deactivates token
-  applySubscriptionLifecycleUpdate({ subscriptionId: subId, status: "canceled", periodStart: p2Start, periodEnd: p2End });
+  await applySubscriptionLifecycleUpdate({ subscriptionId: subId, status: "canceled", periodStart: p2Start, periodEnd: p2End });
   const v3 = await verifyProToken(token, { nowMs: (p2Start + 200) * 1000 });
   assert.equal(v3.ok, false);
   assert.equal(v3.status, 402);
   assert.equal(v3.reason, "subscription_inactive");
 });
 
-test("Webhook-before-success-redirect preserves one-time token reveal for customer", async () => {
+test("Webhook-before-success-redirect preserves one-time token reveal", {
+  skip: !process.env.DATABASE_URL && "Set DATABASE_URL to a disposable PostgreSQL database",
+}, async () => {
+  await initializeProStore();
   const sid = `cs_test_webhook_first_${Date.now()}`;
   const subId = `sub_test_wf_${Date.now()}`;
   // 1. Webhook arrives first with deferReveal=true
-  const whProv = provisionWorkspaceForSession({
+  const whProv = await provisionWorkspaceForSession({
     sessionId: sid,
     customerId: "cus_wf_1",
     subscriptionId: subId,
@@ -212,11 +222,8 @@ test("Webhook-before-success-redirect preserves one-time token reveal for custom
   assert.equal(whProv.existing, false);
   assert.equal(whProv.raw_token, null);
 
-  // 1b. Simulate container restart between webhook and /checkout/success redirect!
-  reloadStoreForTests();
-
-  // 2. Customer lands on /checkout/success -> gets the token ONCE even after restart!
-  const page1 = provisionWorkspaceForSession({
+  // 2. The success page issues the token once.
+  const page1 = await provisionWorkspaceForSession({
     sessionId: sid,
     customerId: "cus_wf_1",
     subscriptionId: subId,
@@ -230,11 +237,55 @@ test("Webhook-before-success-redirect preserves one-time token reveal for custom
   assert.equal(check.ok, true);
 
   // 4. Reloading /checkout/success never reveals the token a second time
-  const page2 = provisionWorkspaceForSession({
+  const page2 = await provisionWorkspaceForSession({
     sessionId: sid,
     customerId: "cus_wf_1",
     subscriptionId: subId,
     deferReveal: false,
   });
   assert.equal(page2.raw_token, null);
+});
+
+test("Legacy token and quota survive import and concurrent checks through separate processes", {
+  skip: !process.env.DATABASE_URL && "Set DATABASE_URL to a disposable PostgreSQL database",
+}, async () => {
+  await initializeProStore();
+  const issue = await provisionWorkspaceForSession({
+    sessionId: `cs_test_legacy_seed_${Date.now()}`,
+    subscriptionId: `sub_test_legacy_seed_${Date.now()}`,
+  });
+  const legacy = {
+    ...issue.workspace,
+    workspace_id: issue.workspace.workspace_id + "_legacy",
+    stripe_session_id: issue.workspace.stripe_session_id + "_legacy",
+    stripe_subscription_id: issue.workspace.stripe_subscription_id + "_legacy",
+  };
+  // Only a token hash enters the import. The original seed row uses a different token.
+  const token = issue.raw_token + "_legacy";
+  legacy.token_hash = createHash("sha256").update(token).digest("hex");
+  const snapshot = {
+    by_token_hash: { [legacy.token_hash]: { ...legacy, used_in_period: 12 } },
+    by_workspace: { [legacy.workspace_id]: { ...legacy, used_in_period: 9 } },
+  };
+  assert.equal(await importLegacyProStore(snapshot), 1);
+  assert.equal(await importLegacyProStore(snapshot), 0);
+  assert.equal((await verifyProToken(token)).workspace.used_in_period, 12);
+
+  const runCheck = async () => {
+    const child = spawn(process.execPath, ["--input-type=module", "-e", `
+      import assert from "node:assert/strict";
+      import { verifyProToken, recordProUsage } from "./lib/proStore.mjs";
+      let token = "";
+      for await (const chunk of process.stdin) token += chunk;
+      const verified = await verifyProToken(token);
+      assert.equal(verified.ok, true);
+      assert.equal((await recordProUsage(verified.workspace)).ok, true);
+    `], { cwd: new URL("..", import.meta.url), stdio: ["pipe", "ignore", "inherit"] });
+    const exited = once(child, "exit");
+    child.stdin.end(token);
+    assert.deepEqual(await exited, [0, null]);
+  };
+  await runCheck();
+  await Promise.all([runCheck(), runCheck()]);
+  assert.equal((await verifyProToken(token)).workspace.used_in_period, 15);
 });

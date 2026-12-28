@@ -44,7 +44,7 @@ export function renderLayout({
   <meta property="og:title" content="${escapeHtml(ogTitle || title)}">
   <meta property="og:description" content="${escapeHtml(ogDescription || description)}">
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
-  <meta property="og:image" content="${SITE_ORIGIN}/assets/og-card.png">
+  <meta property="og:image" content="${SITE_ORIGIN}/assets/og-card.png?v=2">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="RAG Evidence &amp; Citation Gate — Attested EU-TEE verification powered by Decision Models reax-1.5">
@@ -53,7 +53,7 @@ export function renderLayout({
   <meta name="twitter:site" content="@DecisionModels">
   <meta name="twitter:title" content="${escapeHtml(ogTitle || title)}">
   <meta name="twitter:description" content="${escapeHtml(ogDescription || description)}">
-  <meta name="twitter:image" content="${SITE_ORIGIN}/assets/og-card.png">
+  <meta name="twitter:image" content="${SITE_ORIGIN}/assets/og-card.png?v=2">
   <meta name="twitter:image:alt" content="RAG Evidence &amp; Citation Gate — Attested EU-TEE verification powered by Decision Models reax-1.5">
 
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='%2310b981' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
