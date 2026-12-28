@@ -7,6 +7,7 @@ import {
   applySubscriptionLifecycleUpdate,
   provisionWorkspaceForSession,
   recordProUsage,
+  reloadStoreForTests,
   verifyProToken,
 } from "../lib/proStore.mjs";
 import { createApp } from "../server.mjs";
@@ -211,7 +212,10 @@ test("Webhook-before-success-redirect preserves one-time token reveal for custom
   assert.equal(whProv.existing, false);
   assert.equal(whProv.raw_token, null);
 
-  // 2. Customer lands on /checkout/success -> gets the token ONCE
+  // 1b. Simulate container restart between webhook and /checkout/success redirect!
+  reloadStoreForTests();
+
+  // 2. Customer lands on /checkout/success -> gets the token ONCE even after restart!
   const page1 = provisionWorkspaceForSession({
     sessionId: sid,
     customerId: "cus_wf_1",

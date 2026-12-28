@@ -1,6 +1,6 @@
 # RAG Evidence & Citation Gate (`dm-rag-gate`)
 
-Verify drafted RAG and customer-support bot answers sentence-by-sentence against retrieved source passages inside an attested **EU Trusted Execution Environment (`reax-1.5`)** — returning calibrated `supported`, `contradicted`, and `unsupported` probabilities plus a direct `send` / `regenerate` / `escalate` gate decision.
+Verify drafted RAG and customer-support bot answers sentence-by-sentence against retrieved source passages inside an attested **EU Trusted Execution Environment (`reax-1.5`)** — returning typed-decision `supported`, `contradicted`, and `unsupported` probabilities plus a direct `send` / `regenerate` / `escalate` gate decision.
 
 - **Live Online Checker (20 free checks/day, no login):** [https://evidence.decisionmodels.io](https://evidence.decisionmodels.io)
 - **Patronus Lynx Migration Guide:** [https://evidence.decisionmodels.io/patronus-lynx-alternative](https://evidence.decisionmodels.io/patronus-lynx-alternative)
@@ -11,7 +11,7 @@ Verify drafted RAG and customer-support bot answers sentence-by-sentence against
 
 - **Patronus Lynx replacement:** Patronus retired its hosted evaluation platform and Lynx product. `dm-rag-gate` is a drop-in MIT-licensed replacement backed by Decision Models `reax-1.5`.
 - **Attested EU-TEE & Zero Retention:** Runs exclusively on AMD SEV-SNP + NVIDIA Confidential Computing nodes in the EU (`S1-Region: eu`) with zero content logging, no non-TEE fallback, and GDPR Art. 28 DPA/AVV.
-- **Deterministic + Calibrated Scoring:** Combines deterministic code checks (URL existence, `[n]` citation bounds, verbatim quotes) with up to 3 claims per `reax-1.5` forward pass ($0.041 / 1M input tokens, output free).
+- **Deterministic + Typed-Decision Scoring:** Combines deterministic code checks (URL existence, `[n]` citation bounds, verbatim quotes) with up to 3 claims per `reax-1.5` forward pass ($0.041 / 1M input tokens, output free).
 - **Zero-dependency Python & TypeScript SDKs.**
 
 ## Quickstart (Python)

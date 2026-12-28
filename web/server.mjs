@@ -100,18 +100,35 @@ export function createApp(options = {}) {
           } catch {
             // fallback to session creation time
           }
+          const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
+          const termsVersion = session.metadata?.terms_version || CURRENT_TERMS_VERSION;
+          const dpaVersion = session.metadata?.dpa_version || CURRENT_DPA_VERSION;
+          const termsAcceptedAt = session.metadata?.terms_accepted_utc || new Date().toISOString();
+          if (customerId && stripe?.customers?.update) {
+            try {
+              await stripe.customers.update(customerId, {
+                metadata: {
+                  rag_gate_terms_version: termsVersion,
+                  rag_gate_dpa_version: dpaVersion,
+                  rag_gate_terms_accepted_utc: termsAcceptedAt,
+                },
+              });
+            } catch {
+              // non-fatal best-effort metadata sync
+            }
+          }
           const email = session.customer_details?.email || "";
           provisionWorkspaceForSession({
             sessionId: session.id,
-            customerId: typeof session.customer === "string" ? session.customer : session.customer?.id,
+            customerId,
             subscriptionId: subId,
             emailDomain: email.includes("@") ? email.split("@")[1] : null,
             periodStart,
             periodEnd,
             subscriptionStatus: subStatus,
-            termsVersion: session.metadata?.terms_version || CURRENT_TERMS_VERSION,
-            dpaVersion: session.metadata?.dpa_version || CURRENT_DPA_VERSION,
-            termsAcceptedAt: session.metadata?.terms_accepted_utc || null,
+            termsVersion,
+            dpaVersion,
+            termsAcceptedAt,
             deferReveal: true,
           });
         }
@@ -398,19 +415,36 @@ export function createApp(options = {}) {
       }
       const subObj = typeof session.subscription === "object" && session.subscription ? session.subscription : null;
       const subId = subObj ? subObj.id : typeof session.subscription === "string" ? session.subscription : null;
+      const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
+      const termsVersion = session.metadata?.terms_version || CURRENT_TERMS_VERSION;
+      const dpaVersion = session.metadata?.dpa_version || CURRENT_DPA_VERSION;
+      const termsAcceptedAt = session.metadata?.terms_accepted_utc || new Date().toISOString();
+      if (customerId && stripe?.customers?.update) {
+        try {
+          await stripe.customers.update(customerId, {
+            metadata: {
+              rag_gate_terms_version: termsVersion,
+              rag_gate_dpa_version: dpaVersion,
+              rag_gate_terms_accepted_utc: termsAcceptedAt,
+            },
+          });
+        } catch {
+          // non-fatal best-effort metadata sync
+        }
+      }
       const email = session.customer_details?.email || "";
       const emailDomain = email.includes("@") ? email.split("@")[1] : null;
       const prov = provisionWorkspaceForSession({
         sessionId: session.id,
-        customerId: typeof session.customer === "string" ? session.customer : session.customer?.id,
+        customerId,
         subscriptionId: subId,
         emailDomain,
         periodStart: subObj?.current_period_start || null,
         periodEnd: subObj?.current_period_end || null,
         subscriptionStatus: subObj?.status || "active",
-        termsVersion: session.metadata?.terms_version || CURRENT_TERMS_VERSION,
-        dpaVersion: session.metadata?.dpa_version || CURRENT_DPA_VERSION,
-        termsAcceptedAt: session.metadata?.terms_accepted_utc || null,
+        termsVersion,
+        dpaVersion,
+        termsAcceptedAt,
       });
       if (!prov.existing) {
         recordEvent("checkouts_completed", { internal: isInternalRequest(req) });

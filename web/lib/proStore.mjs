@@ -5,22 +5,10 @@ import path from "node:path";
 const DATA_DIR = process.env.DATA_DIR || path.resolve("./data");
 const STORE_FILE = path.join(DATA_DIR, "pro-workspaces.json");
 const SUBSCRIPTION_CACHE_TTL_MS = 5 * 60 * 1000;
-const PENDING_REVEAL_TTL_MS = 30 * 60 * 1000;
 const ACTIVE_SUBSCRIPTION_STATUSES = new Set(["active", "trialing"]);
 
 export const CURRENT_TERMS_VERSION = "RAG-GATE-1.0";
 export const CURRENT_DPA_VERSION = "DM-DPA-1.4";
-
-// Ephemeral in-memory one-time reveal map for webhook-before-redirect race:
-// Map<sessionId, { token: string, expiresAt: number }>
-// Never persisted to disk so raw tokens never touch the filesystem.
-const pendingReveals = new Map();
-
-function purgeExpiredReveals(nowMs = Date.now()) {
-  for (const [sid, entry] of pendingReveals.entries()) {
-    if (entry.expiresAt <= nowMs) pendingReveals.delete(sid);
-  }
-}
 
 function loadStore() {
   try {
@@ -30,12 +18,13 @@ function loadStore() {
         by_session: parsed.by_session || {},
         by_token_hash: parsed.by_token_hash || {},
         by_subscription: parsed.by_subscription || {},
+        by_workspace: parsed.by_workspace || {},
       };
     }
   } catch {
     // ignore corrupted file
   }
-  return { by_session: {}, by_token_hash: {}, by_subscription: {} };
+  return { by_session: {}, by_token_hash: {}, by_subscription: {}, by_workspace: {} };
 }
 
 let store = loadStore();
@@ -51,6 +40,28 @@ function hashToken(token) {
   return crypto.createHash("sha256").update(String(token)).digest("hex");
 }
 
+function getWorkspaceBySession(sessionId) {
+  const meta = store.by_session[sessionId];
+  if (!meta) return null;
+  if (meta.workspace_id && store.by_workspace[meta.workspace_id]) {
+    return store.by_workspace[meta.workspace_id];
+  }
+  // Backward compat for older records stored only under by_token_hash
+  for (const rec of Object.values(store.by_token_hash)) {
+    if (rec.stripe_session_id === sessionId) return rec;
+  }
+  return null;
+}
+
+/**
+ * Restart-safe, webhook-order-independent provisioning:
+ * - When called from Stripe webhook (`deferReveal: true`), creates/updates the workspace record
+ *   with `token_issued: false` (never minting or discarding a raw token before the customer visits).
+ * - When called from `/checkout/success` (`deferReveal: false`), if `token_issued` is still false,
+ *   mints the `rg_pro_...` token right then, stores ONLY its SHA-256 hash (`token_issued: true`),
+ *   and returns `raw_token` ONCE to the paying customer.
+ * - Survives container restarts between webhook and success-page redirect; never persists raw tokens.
+ */
 export function provisionWorkspaceForSession({
   sessionId,
   customerId,
@@ -64,12 +75,15 @@ export function provisionWorkspaceForSession({
   termsAcceptedAt = null,
   deferReveal = false,
 }) {
-  purgeExpiredReveals();
+  const existingRec = getWorkspaceBySession(sessionId);
 
-  if (store.by_session[sessionId]) {
-    const existingMeta = store.by_session[sessionId];
-    // Update subscription metadata if webhook arrived after or with fresher period info
-    if (subscriptionId && store.by_subscription[subscriptionId]) {
+  if (existingRec) {
+    if (customerId && !existingRec.stripe_customer_id) existingRec.stripe_customer_id = customerId;
+    if (subscriptionId && !existingRec.stripe_subscription_id) {
+      existingRec.stripe_subscription_id = subscriptionId;
+      store.by_subscription[subscriptionId] = existingRec.workspace_id;
+    }
+    if (subscriptionId) {
       applySubscriptionLifecycleUpdate({
         subscriptionId,
         status: subscriptionStatus,
@@ -77,26 +91,46 @@ export function provisionWorkspaceForSession({
         periodEnd,
       });
     }
-    // If webhook pre-provisioned with deferReveal=true, deliver the one-time token on first /checkout/success visit
-    let revealedToken = null;
-    if (!deferReveal && pendingReveals.has(sessionId)) {
-      const entry = pendingReveals.get(sessionId);
-      pendingReveals.delete(sessionId);
-      if (entry && entry.expiresAt > Date.now()) {
-        revealedToken = entry.token;
-      }
+
+    // Mint & reveal once on the customer's first /checkout/success visit (even across restarts!)
+    if (!deferReveal && !existingRec.token_issued) {
+      const token = `rg_pro_${crypto.randomBytes(24).toString("hex")}`;
+      const tokenHash = hashToken(token);
+      existingRec.token_prefix = token.slice(0, 14);
+      existingRec.token_hash = tokenHash;
+      existingRec.token_issued = true;
+      store.by_token_hash[tokenHash] = existingRec;
+      store.by_session[sessionId] = {
+        workspace_id: existingRec.workspace_id,
+        token_prefix: existingRec.token_prefix,
+        created_at: existingRec.created_at,
+      };
+      saveStore();
+      return { existing: true, workspace: existingRec, raw_token: token };
     }
-    return { existing: true, workspace: existingMeta, raw_token: revealedToken };
+
+    return { existing: true, workspace: store.by_session[sessionId], raw_token: null };
   }
 
   const nowIso = new Date().toISOString();
-  const token = `rg_pro_${crypto.randomBytes(24).toString("hex")}`;
-  const tokenHash = hashToken(token);
   const pStart = Number(periodStart) || Math.floor(Date.now() / 1000);
   const pEnd = Number(periodEnd) || pStart + 30 * 86400;
+  const workspaceId = `ws_${crypto.randomBytes(8).toString("hex")}`;
+
+  let rawToken = null;
+  let tokenHash = null;
+  let tokenPrefix = null;
+  let tokenIssued = false;
+
+  if (!deferReveal) {
+    rawToken = `rg_pro_${crypto.randomBytes(24).toString("hex")}`;
+    tokenHash = hashToken(rawToken);
+    tokenPrefix = rawToken.slice(0, 14);
+    tokenIssued = true;
+  }
 
   const record = {
-    workspace_id: `ws_${crypto.randomBytes(8).toString("hex")}`,
+    workspace_id: workspaceId,
     stripe_session_id: sessionId,
     stripe_customer_id: customerId || null,
     stripe_subscription_id: subscriptionId || null,
@@ -115,34 +149,34 @@ export function provisionWorkspaceForSession({
       channel: "stripe_checkout_clickwrap",
     },
     created_at: nowIso,
-    token_prefix: token.slice(0, 14),
+    token_prefix: tokenPrefix,
     token_hash: tokenHash,
+    token_issued: tokenIssued,
     active: ACTIVE_SUBSCRIPTION_STATUSES.has(subscriptionStatus),
   };
 
+  store.by_workspace[workspaceId] = record;
   store.by_session[sessionId] = {
     workspace_id: record.workspace_id,
     token_prefix: record.token_prefix,
     created_at: record.created_at,
   };
-  store.by_token_hash[tokenHash] = record;
+  if (tokenHash) {
+    store.by_token_hash[tokenHash] = record;
+  }
   if (subscriptionId) {
-    store.by_subscription[subscriptionId] = tokenHash;
+    store.by_subscription[subscriptionId] = workspaceId;
   }
   saveStore();
 
-  if (deferReveal) {
-    pendingReveals.set(sessionId, { token, expiresAt: Date.now() + PENDING_REVEAL_TTL_MS });
-    return { existing: false, workspace: record, raw_token: null };
-  }
-  return { existing: false, workspace: record, raw_token: token };
+  return { existing: false, workspace: record, raw_token: rawToken };
 }
 
 export function applySubscriptionLifecycleUpdate({ subscriptionId, status, periodStart, periodEnd }) {
   if (!subscriptionId) return false;
-  const tokenHash = store.by_subscription[subscriptionId];
-  if (!tokenHash) return false;
-  const rec = store.by_token_hash[tokenHash];
+  const ref = store.by_subscription[subscriptionId];
+  if (!ref) return false;
+  const rec = store.by_workspace[ref] || store.by_token_hash[ref];
   if (!rec) return false;
 
   rec.subscription_status = status || rec.subscription_status;
@@ -209,4 +243,8 @@ export function recordProUsage(workspace) {
   if (!rec) return;
   rec.used_in_period = Number(rec.used_in_period || 0) + 1;
   saveStore();
+}
+
+export function reloadStoreForTests() {
+  store = loadStore();
 }
