@@ -188,6 +188,39 @@ async function callReaxBatch({ endpoint, apiKey, passagesText, batch, timeoutMs,
   throw lastErr || Object.assign(new Error("EU-TEE inference request failed."), { status: 503 });
 }
 
+export function validateGateInput({ passages, answer, maxSentences = 12 }) {
+  const passageList = (Array.isArray(passages) ? passages : String(passages || "").split(/\n\s*---\s*\n/))
+    .map((p) => String(p || "").trim())
+    .filter(Boolean);
+
+  if (passageList.length === 0) {
+    throw Object.assign(new Error("Please provide at least one retrieved source passage."), { status: 400, code: "invalid_input" });
+  }
+  if (passageList.join("\n").length > 24000) {
+    throw Object.assign(new Error("Source passages exceed the 24,000-character limit for the online checker."), { status: 400, code: "invalid_input" });
+  }
+  if (!String(answer || "").trim()) {
+    throw Object.assign(new Error("Please provide a drafted RAG answer to verify."), { status: 400, code: "invalid_input" });
+  }
+  if (String(answer).length > 6000) {
+    throw Object.assign(new Error("Drafted answer exceeds the 6,000-character limit."), { status: 400, code: "invalid_input" });
+  }
+
+  const allSentences = splitSentences(answer, maxSentences + 1);
+  if (allSentences.length === 0) {
+    throw Object.assign(new Error("Answer must contain at least one verifiable sentence."), { status: 400, code: "invalid_input" });
+  }
+  if (allSentences.length > maxSentences) {
+    throw Object.assign(
+      new Error(
+        `Drafted answer exceeds the ${maxSentences}-sentence limit per check (unverified sentences are never silently approved). Split long answers into shorter sections.`
+      ),
+      { status: 400, code: "too_many_sentences" }
+    );
+  }
+  return { passageList, sentences: allSentences };
+}
+
 export async function runEvidenceGate({
   answer,
   passages,
@@ -201,6 +234,7 @@ export async function runEvidenceGate({
   fetchImpl = globalThis.fetch,
 }) {
   const t0 = Date.now();
+  const { passageList, sentences } = validateGateInput({ passages, answer, maxSentences });
   const key = String(apiKey || "").trim();
   if (!key) {
     throw Object.assign(
@@ -209,30 +243,8 @@ export async function runEvidenceGate({
     );
   }
 
-  const passageList = (Array.isArray(passages) ? passages : String(passages || "").split(/\n\s*---\s*\n/))
-    .map((p) => String(p || "").trim())
-    .filter(Boolean);
-
-  if (passageList.length === 0) {
-    throw Object.assign(new Error("Please provide at least one retrieved source passage."), { status: 400 });
-  }
-  if (passageList.join("\n").length > 24000) {
-    throw Object.assign(new Error("Source passages exceed the 24,000-character limit for the online checker."), { status: 400 });
-  }
-  if (!String(answer || "").trim()) {
-    throw Object.assign(new Error("Please provide a drafted RAG answer to verify."), { status: 400 });
-  }
-  if (String(answer).length > 6000) {
-    throw Object.assign(new Error("Drafted answer exceeds the 6,000-character limit."), { status: 400 });
-  }
-
   const supThr = Math.min(0.98, Math.max(0.4, Number(supportThreshold) || 0.72));
   const conThr = Math.min(0.9, Math.max(0.1, Number(contradictionThreshold) || 0.35));
-
-  const sentences = splitSentences(answer, maxSentences);
-  if (sentences.length === 0) {
-    throw Object.assign(new Error("Answer must contain at least one verifiable sentence."), { status: 400 });
-  }
 
   const formattedPassages = passageList.map((p, i) => `[${i + 1}] ${p}`).join("\n\n");
   const citationCheck = checkDeterministicCitations(answer, passageList);

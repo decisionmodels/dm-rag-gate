@@ -14,12 +14,35 @@ function ctaBanner(heading, sub) {
     </div>`;
 }
 
+function breadcrumbLd(path, name) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "RAG Evidence Gate", item: `${SITE_ORIGIN}/` },
+      { "@type": "ListItem", position: 2, name, item: `${SITE_ORIGIN}${path}` },
+    ],
+  };
+}
+
 export function renderPatronusLynxPage(evalData) {
   const perfLine = evalData
     ? `On our open 50-case bilingual RAG evaluation, <code>reax-1.5</code> EU-TEE caught <strong>${evalData.ungrounded_caught}/${evalData.ungrounded_total}</strong> ungrounded/contradicted claims and passed <strong>${evalData.supported_passed}/${evalData.supported_total}</strong> faithful answers at <strong>${evalData.latency_ms.p50} ms</strong> median latency (~$${Number(evalData.tokens.est_usd_per_1k_checks).toFixed(3)} per 1,000 checks).`
     : `<code>reax-1.5</code> runs on attested EU-TEE hardware at $0.041 per million input tokens (output free), evaluating up to 3 claims per request.`;
 
+  const faqs = [
+    {
+      q: "Was Patronus Lynx discontinued?",
+      a: "Yes. According to Patronus AI's official documentation (docs.patronus.ai), the legacy Patronus evaluation platform and hosted Lynx product have been permanently retired, while the research paper remains available.",
+    },
+    {
+      q: "How do I replace Patronus Lynx in Python?",
+      a: "Install dm-rag-gate from GitHub (pip install git+https://github.com/decisionmodels/dm-rag-gate.git) with a Decision Models API key, or send JSON directly to the Hosted Pro REST endpoint POST https://evidence.decisionmodels.io/api/pro/check.",
+    },
+  ];
+
   const jsonLd = [
+    breadcrumbLd("/patronus-lynx-alternative", "Patronus Lynx Alternative"),
     {
       "@context": "https://schema.org",
       "@type": "TechArticle",
@@ -30,24 +53,11 @@ export function renderPatronusLynxPage(evalData) {
     {
       "@context": "https://schema.org",
       "@type": "FAQPage",
-      mainEntity: [
-        {
-          "@type": "Question",
-          name: "Was Patronus Lynx discontinued?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "Yes. According to Patronus AI's official documentation (docs.patronus.ai), the legacy Patronus evaluation platform and hosted Lynx product have been permanently retired, leaving only the historical research paper.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "How do I replace Patronus Lynx in Python?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "Install dm-rag-gate from GitHub or call POST https://api.decisionmodels.io/v1/systemone with model='reax-1.5' and S1-Region: eu. Pass your retrieved passages and drafted answer to receive calibrated supported, contradicted, and unsupported probabilities plus a send/regenerate/escalate gate decision.",
-          },
-        },
-      ],
+      mainEntity: faqs.map((f) => ({
+        "@type": "Question",
+        name: f.q,
+        acceptedAnswer: { "@type": "Answer", text: f.a },
+      })),
     },
   ];
 
@@ -60,8 +70,8 @@ export function renderPatronusLynxPage(evalData) {
         </div>
         <h1>Patronus Lynx Alternative: Migrate RAG Hallucination Checks to Attested EU-TEE</h1>
         <p>
-          Patronus AI has <a href="https://docs.patronus.ai/docs/research_and_differentiators/Lynx/base" target="_blank" rel="noopener">permanently retired its evaluation platform and hosted Lynx product</a>.
-          If your customer-support bot or documentation RAG pipeline relied on Lynx for hallucination detection, you can migrate to <strong>Decision Models RAG Evidence &amp; Citation Gate</strong> in under 15 lines of code — with attested EU Trusted Execution Environments (AMD SEV-SNP + NVIDIA CC), zero retention, and calibrated sentence-level probabilities.
+          Patronus AI has <a href="https://docs.patronus.ai/docs/research_and_differentiators/Lynx/base" target="_blank" rel="noopener">permanently retired its evaluation platform and hosted Lynx product</a> (leaving the historical research paper).
+          If your customer-support bot or documentation RAG pipeline relied on Lynx for hallucination detection, you can migrate to <strong>Decision Models RAG Evidence &amp; Citation Gate</strong> in under 15 lines of code — with attested EU Trusted Execution Environments (AMD SEV-SNP + NVIDIA CC), zero retention, and sentence-level probabilities.
         </p>
 
         ${ctaBanner("Test your existing Lynx prompts live in 10 seconds", "20 free EU-TEE checks per day with zero signup — or drop in your own Decision Models API key.")}
@@ -74,17 +84,18 @@ export function renderPatronusLynxPage(evalData) {
             </thead>
             <tbody>
               <tr><td><strong>Availability</strong></td><td>Hosted platform permanently discontinued</td><td><strong>Live &amp; GA</strong> on attested EU-TEE nodes</td></tr>
-              <tr><td><strong>Output Signal</strong></td><td>Pass/fail faithfulness verdict</td><td>Calibrated <code>supported</code> / <code>contradicted</code> / <code>unsupported</code> probabilities per sentence + <code>send</code> / <code>regenerate</code> / <code>escalate</code> gate</td></tr>
+              <tr><td><strong>Output Signal</strong></td><td>Pass/fail faithfulness verdict</td><td>Typed-decision <code>supported</code> / <code>contradicted</code> / <code>unsupported</code> probabilities per sentence + <code>send</code> / <code>regenerate</code> / <code>escalate</code> gate</td></tr>
               <tr><td><strong>Deterministic Citations</strong></td><td>Separate implementation required</td><td>Built-in URL, bracket <code>[1]</code>, and verbatim quote check before model scoring</td></tr>
               <tr><td><strong>EU Data Protection</strong></td><td>US-hosted legacy SaaS</td><td>EU-only attested TEE, zero content logging, GDPR Art. 28 DPA/AVV</td></tr>
-              <tr><td><strong>Pricing</strong></td><td>No longer sold</td><td><strong>$0.041 / 1M input tokens</strong> direct API (output free) or <strong>€49/mo net</strong> Hosted Pro (50,000 checks)</td></tr>
+              <tr><td><strong>Pricing</strong></td><td>No longer sold</td><td><strong>$0.041 / 1M input tokens</strong> direct API (output free) or <strong>€49/mo net</strong> Hosted Pro (50,000 checks/billing month)</td></tr>
             </tbody>
           </table>
         </div>
 
-        <h2>15-Line Migration Snippet (Python)</h2>
-        <p>Replace your legacy Lynx client call with <code>dm-rag-gate</code> (MIT-licensed, zero heavy dependencies):</p>
+        <h2>15-Line Migration Snippet (Python Direct API)</h2>
+        <p>Replace your legacy Lynx client call with <code>dm-rag-gate</code> (MIT-licensed, zero external dependencies, using a Decision Models API key from <code>decisionmodels.io</code>):</p>
         <pre><code># pip install git+https://github.com/decisionmodels/dm-rag-gate.git
+# export DECISIONMODELS_API_KEY="s1_live_..."
 from dm_rag_gate import check_answer
 
 # Previously: patronus.evaluate("lynx", evaluated_model_output=answer, retrieved_context=passages)
@@ -102,20 +113,33 @@ for c in result.claims:
         <h2>Measured EU-TEE Benchmark</h2>
         <p>${perfLine} <a href="https://github.com/decisionmodels/dm-rag-gate/tree/main/eval" target="_blank" rel="noopener">Inspect the full dataset and runner on GitHub →</a></p>
 
+        <h2>Migration FAQ</h2>
+        <div class="faq-list" style="margin:12px 0 20px;">
+          ${faqs
+            .map(
+              (f, idx) => `
+          <details class="faq-item"${idx === 0 ? " open" : ""}>
+            <summary>${escapeHtml(f.q)}</summary>
+            <p>${escapeHtml(f.a)}</p>
+          </details>`
+            )
+            .join("")}
+        </div>
+
         <h2>Next Steps</h2>
         <ul>
-          <li><a href="/#checker">Run your own Lynx test cases in the free browser checker</a> (20 checks/day, no login).</li>
+          <li><a href="/#checker">Run synthetic Lynx test cases in the free browser checker</a> (20 checks/day, no login).</li>
           <li><a href="/langchain-citation-gate">Copy our LangChain &amp; LlamaIndex middleware recipe</a>.</li>
-          <li><a href="/pro">Launch the Hosted Pro Workspace (€49/mo net)</a> for 50,000 monthly checks, eval sets, and threshold tuning.</li>
+          <li><a href="/pro">Launch the Hosted Pro Workspace (€49/mo net)</a> for 50,000 monthly checks, threshold tuning, and GDPR DPA.</li>
         </ul>
       </div>
     </section>
   `;
 
   return renderLayout({
-    title: "Patronus Lynx Alternative (2026) — EU-TEE RAG Hallucination Gate | Decision Models",
+    title: "Patronus Lynx Alternative (2026) — EU-TEE RAG Gate",
     description:
-      "Patronus Lynx was retired. Migrate RAG hallucination and citation verification to Decision Models reax-1.5 in attested EU-TEE with calibrated probabilities in 15 lines of Python or TypeScript.",
+      "Patronus Lynx is retired. Migrate RAG hallucination checks to Decision Models reax-1.5 EU-TEE with sentence-level probabilities in 15 lines of code.",
     canonicalPath: "/patronus-lynx-alternative",
     jsonLd,
     activeNav: "lynx",
@@ -125,6 +149,7 @@ for c in result.claims:
 
 export function renderHallucinationApiPage(evalData) {
   const jsonLd = [
+    breadcrumbLd("/rag-hallucination-check-api", "RAG Hallucination Check API"),
     {
       "@context": "https://schema.org",
       "@type": "TechArticle",
@@ -148,13 +173,13 @@ export function renderHallucinationApiPage(evalData) {
         <h1>RAG Hallucination Check API for EU Production Systems</h1>
         <p>
           Checking whether a customer-support bot's drafted answer actually matches its retrieved source passages requires two layers:
-          <strong>deterministic code checks</strong> (URL existence, bracket citation bounds, verbatim quotes) paired with a <strong>calibrated typed-decision model</strong> that scores semantic entailment vs. contradiction in milliseconds.
+          <strong>deterministic code checks</strong> (URL existence, bracket citation bounds, verbatim quotes) paired with a <strong>typed-decision model</strong> that scores semantic entailment vs. contradiction in a single forward pass.
         </p>
 
-        ${ctaBanner("Try the API live without writing code", "Paste your retrieved chunks and drafted response in our free EU-TEE checker.")}
+        ${ctaBanner("Try the API live without writing code", "Paste synthetic retrieved chunks and a drafted response in our free EU-TEE checker.")}
 
         <h2>Direct EU-TEE API Request (<code>reax-1.5</code>)</h2>
-        <p><code>reax-1.5</code> accepts up to <strong>3 named claims per call</strong> (up to 28,672 input tokens) in one forward pass on attested EU-TEE nodes (AMD SEV-SNP + NVIDIA Confidential Computing), returning calibrated probability distributions with output tokens free.</p>
+        <p><code>reax-1.5</code> accepts up to <strong>3 named claims per call</strong> (up to 28,672 input tokens) on attested EU-TEE nodes (AMD SEV-SNP + NVIDIA Confidential Computing), returning typed probability distributions with output tokens free.</p>
         <pre><code>curl -sS https://api.decisionmodels.io/v1/systemone \\
   -H "Authorization: Bearer $DECISIONMODELS_API_KEY" \\
   -H "Content-Type: application/json" \\
@@ -191,9 +216,9 @@ export function renderHallucinationApiPage(evalData) {
   }'</code></pre>
 
         <h2>Hosted Gate Endpoint (<code>POST /api/pro/check</code>)</h2>
-        <p>Don't want to build sentence segmentation, batching, retry handling, and deterministic citation checking yourself? The Hosted Pro Workspace (€49/month net for 50,000 checks) exposes a single-call JSON endpoint:</p>
+        <p>Prefer not to build sentence segmentation, batching, retry handling, and deterministic citation checking yourself? The Hosted Pro Workspace (€49/month net for 50,000 checks per billing month) exposes a single-call JSON endpoint authenticated with your <code>rg_pro_...</code> bearer token:</p>
         <pre><code>POST https://evidence.decisionmodels.io/api/pro/check
-Authorization: Bearer rg_pro_...
+Authorization: Bearer rg_pro_YOUR_TOKEN
 Content-Type: application/json
 
 {
@@ -217,9 +242,9 @@ Content-Type: application/json
   `;
 
   return renderLayout({
-    title: "RAG Hallucination Check API (EU-TEE, Zero Retention) | Decision Models",
+    title: "RAG Hallucination Check API (EU-TEE) | Decision Models",
     description:
-      "Fast EU-TEE RAG hallucination & citation verification API powered by reax-1.5. Calibrated supported, contradicted, and unsupported probabilities per sentence at $0.041/1M input tokens.",
+      "EU-TEE RAG hallucination and citation verification API powered by reax-1.5. Sentence-level probabilities at $0.041/1M input tokens.",
     canonicalPath: "/rag-hallucination-check-api",
     jsonLd,
     activeNav: "api",
@@ -228,8 +253,9 @@ Content-Type: application/json
 }
 
 export function renderVsBedrockPage(evalData) {
-  const estPer1k = evalData ? `$${Number(evalData.tokens.est_usd_per_1k_checks).toFixed(3)}` : "~$0.00012–$0.04";
+  const estPer1k = evalData ? `$${Number(evalData.tokens.est_usd_per_1k_checks).toFixed(3)}` : "~$0.015";
   const jsonLd = [
+    breadcrumbLd("/vs-aws-bedrock-groundedness", "vs AWS Bedrock & Azure"),
     {
       "@context": "https://schema.org",
       "@type": "TechArticle",
@@ -244,11 +270,11 @@ export function renderVsBedrockPage(evalData) {
       <div class="container prose">
         <div class="eyebrow-row">
           <span class="pill pill-blue">Pricing &amp; Architecture Comparison</span>
-          <span class="pill pill-green">Verified Primary Sources</span>
+          <span class="pill pill-green">Checked 28 Dec 2026</span>
         </div>
         <h1>EU-TEE RAG Citation Gate vs. AWS Bedrock Grounding &amp; Azure Content Safety</h1>
         <p>
-          Hyperscaler grounding filters charge per 1,000-character text unit and tie your verification pipeline to AWS IAM or Azure regional resources.
+          Hyperscaler grounding filters bill per 1,000-character unit (covering source, query, and response characters) and tie your verification pipeline to AWS IAM or Azure subscriptions.
           Decision Models runs <code>reax-1.5</code> inside attested EU Trusted Execution Environments (AMD SEV-SNP + NVIDIA CC) with transparent token pricing and zero cloud lock-in.
         </p>
 
@@ -264,16 +290,16 @@ export function renderVsBedrockPage(evalData) {
             </thead>
             <tbody>
               <tr class="is-highlight">
-                <td><strong>Published List Price</strong></td>
-                <td><strong>$0.041 / 1M input tokens</strong> (output free)<br>Hosted Pro: <strong>€49/mo net</strong> (50,000 checks)</td>
-                <td><strong>$0.10 / 1,000 text units</strong><br><small>(1 unit = up to 1,000 chars)</small></td>
-                <td><strong>$0.38 / 1,000 text records</strong><br><small>(5,000 free/mo; 1 record = up to 1,000 chars)</small></td>
+                <td><strong>Published List Price (28 Dec 2026)</strong></td>
+                <td><strong>$0.041 / 1M input tokens</strong> (output free)<br>Hosted Pro: <strong>€49/mo net</strong> (50,000 checks/billing month)</td>
+                <td><strong>$0.10 / 1,000 text units</strong><br><small>(1 unit = up to 1,000 chars incl. source, query &amp; response)</small></td>
+                <td><strong>$0.375 / 1,000 Standard text records</strong><br><small>(Azure Retail Prices API, West Europe; 1 record = up to 1,000 chars; F0 free tier marks Groundedness N/A)</small></td>
               </tr>
               <tr>
-                <td><strong>50,000 checks/mo (avg ~2,500 chars / ~650 tokens)</strong></td>
-                <td><strong>~$1.33 direct API</strong> (or €49/mo fully hosted Pro gate with evals &amp; tuning)</td>
+                <td><strong>Illustrative 50,000 checks/mo (~2,500 chars / ~650 tokens each)</strong></td>
+                <td><strong>~$1.33 direct API</strong> (or €49/mo Hosted Pro gate with sentence splitting &amp; eval suite)</td>
                 <td>~$15.00 (3 text units × 50K) + AWS Guardrails setup</td>
-                <td>~$55.10 (150K records minus 5K free)</td>
+                <td>~$56.25 (3 Standard text records × 50K = 150K records at $0.375/1K)</td>
               </tr>
               <tr>
                 <td><strong>EU Trusted Execution Environment (TEE)</strong></td>
@@ -282,7 +308,7 @@ export function renderVsBedrockPage(evalData) {
                 <td>Standard Azure regional cloud (no TEE attestation)</td>
               </tr>
               <tr>
-                <td><strong>Sentence-Level Calibrated Probabilities</strong></td>
+                <td><strong>Sentence-Level Probabilities</strong></td>
                 <td><strong>Yes</strong> — <code>supported</code> / <code>contradicted</code> / <code>unsupported</code> per sentence</td>
                 <td>Grounding &amp; relevance score</td>
                 <td>Detected / ungrounded span flags</td>
@@ -294,17 +320,17 @@ export function renderVsBedrockPage(evalData) {
                 <td>Azure SDK only</td>
               </tr>
               <tr>
-                <td><strong>Primary Pricing Source</strong></td>
-                <td><a href="https://api.decisionmodels.io/v1/models" target="_blank" rel="noopener">api.decisionmodels.io/v1/models</a></td>
+                <td><strong>Primary Sources</strong></td>
+                <td><a href="https://decisionmodels.io/pricing" target="_blank" rel="noopener">decisionmodels.io/pricing</a></td>
                 <td><a href="https://aws.amazon.com/bedrock/pricing/" target="_blank" rel="noopener">aws.amazon.com/bedrock/pricing</a></td>
-                <td><a href="https://azure.microsoft.com/en-us/pricing/details/content-safety/" target="_blank" rel="noopener">azure.microsoft.com/pricing/content-safety</a></td>
+                <td><a href="https://learn.microsoft.com/en-us/azure/ai-services/content-safety/overview" target="_blank" rel="noopener">Microsoft Content Safety limits</a> · <a href="https://prices.azure.com/api/retail/prices" target="_blank" rel="noopener">Azure Retail Prices API (westeurope)</a></td>
               </tr>
             </tbody>
           </table>
         </div>
 
         <p style="font-size:13.5px;color:var(--ink-muted);">
-          Note on unit math: AWS and Azure bill per 1,000-character chunk (so a 2,500-character RAG context + answer consumes 3 billable units per check). On our live 50-case support benchmark, average input size was ~${evalData ? Math.round(evalData.tokens.avg_input_tokens_per_check) : 350} tokens, costing <strong>${estPer1k} per 1,000 checks</strong> on direct <code>reax-1.5</code> API.
+          Note on unit math: AWS and Azure bill per 1,000-character chunk (so a 2,500-character RAG context + answer consumes 3 billable units per check). On our live 50-case support benchmark, average input size was ~${evalData ? Math.round(evalData.tokens.avg_input_tokens_per_check) : 354} tokens, costing <strong>${estPer1k} per 1,000 checks</strong> on direct <code>reax-1.5</code> API.
         </p>
 
         <h2>When AWS or Azure still makes sense</h2>
@@ -316,9 +342,9 @@ export function renderVsBedrockPage(evalData) {
   `;
 
   return renderLayout({
-    title: "EU-TEE RAG Citation Gate vs AWS Bedrock Grounding & Azure Groundedness",
+    title: "EU-TEE RAG Gate vs AWS Bedrock & Azure Groundedness",
     description:
-      "Verified cost and architecture comparison: Decision Models reax-1.5 EU-TEE ($0.041/1M input tokens) vs AWS Bedrock Contextual Grounding ($0.10/1K) and Azure Groundedness ($0.38/1K).",
+      "Pricing comparison checked 28 Dec 2026: Decision Models reax-1.5 EU-TEE ($0.041/1M tokens) vs AWS Bedrock ($0.10/1K text units) and Azure ($0.375/1K text records).",
     canonicalPath: "/vs-aws-bedrock-groundedness",
     jsonLd,
     activeNav: "vs",
@@ -328,6 +354,7 @@ export function renderVsBedrockPage(evalData) {
 
 export function renderLangchainPage() {
   const jsonLd = [
+    breadcrumbLd("/langchain-citation-gate", "LangChain & LlamaIndex Citation Gate"),
     {
       "@context": "https://schema.org",
       "@type": "TechArticle",
@@ -349,11 +376,12 @@ export function renderLangchainPage() {
           Stop shipping unverified RAG answers to end users. Drop <code>dm-rag-gate</code> right after your retriever + generator chain so every sentence is verified against the exact retrieved documents inside an attested EU TEE (<code>reax-1.5</code>) before sending.
         </p>
 
-        <h2>1. Install the zero-dependency SDK</h2>
+        <h2>1. Direct API Path (Python SDK + <code>decisionmodels.io</code> API Key)</h2>
+        <p>The Python &amp; TypeScript SDKs call <code>POST https://api.decisionmodels.io/v1/systemone</code> directly using your <strong>Decision Models API key</strong> (<code>s1_live_...</code>). For the Hosted Pro REST endpoint (<code>rg_pro_...</code> keys), see section 5 below.</p>
         <pre><code># Python (zero external dependencies)
 pip install git+https://github.com/decisionmodels/dm-rag-gate.git
 
-# Export your Decision Models API key (or Hosted Pro key)
+# Export your Decision Models API key from https://decisionmodels.io
 export DECISIONMODELS_API_KEY="s1_live_..."</code></pre>
 
         <h2>2. LangChain LCEL Drop-In (<code>RunnableLambda</code>)</h2>
@@ -391,12 +419,14 @@ if gate.decision != "send":
             print("  Flagged:", claim.sentence, claim.probabilities)</code></pre>
 
         <h2>4. TypeScript / Node.js (LangChain.js &amp; Vercel AI SDK)</h2>
+        <pre><code># Install directly from GitHub (zero dependencies, Node 18+)
+npm install github:decisionmodels/dm-rag-gate</code></pre>
         <pre><code>import { checkRagEvidence } from "@decisionmodels/rag-gate";
 
 const gate = await checkRagEvidence({
   answer: draftedAnswer,
   passages: retrievedDocs.map((d) =&gt; d.pageContent),
-  supportThreshold: 0.72,
+  supportThreshold: 0.72, // uses process.env.DECISIONMODELS_API_KEY
 });
 
 if (gate.decision !== "send") {
@@ -404,15 +434,34 @@ if (gate.decision !== "send") {
   console.warn(gate.decision, gate.reason);
 }</code></pre>
 
+        <h2>5. Hosted Pro Workspace REST Path (<code>rg_pro_...</code> Bearer Token)</h2>
+        <p>Using the <a href="/pro">Hosted Pro Workspace (€49/month net)</a>? Call <code>POST https://evidence.decisionmodels.io/api/pro/check</code> with your <code>rg_pro_...</code> bearer token — no SDK setup required:</p>
+        <pre><code>import urllib.request, json, os
+
+req = urllib.request.Request(
+    "https://evidence.decisionmodels.io/api/pro/check",
+    data=json.dumps({
+        "passages": retrieved_passages,
+        "answer": drafted_answer,
+        "support_threshold": 0.72,
+    }).encode(),
+    headers={
+        "Authorization": f"Bearer {os.environ['RAG_GATE_PRO_TOKEN']}",
+        "Content-Type": "application/json",
+    },
+)
+gate = json.loads(urllib.request.urlopen(req, timeout=35).read().decode())
+# gate["decision"] -> "send" | "regenerate" | "escalate"</code></pre>
+
         ${ctaBanner("Test your LangChain prompt & chunks interactively", "Verify sentence-level probabilities and tune your support threshold before deploying.")}
       </div>
     </section>
   `;
 
   return renderLayout({
-    title: "LangChain & LlamaIndex Citation Gate in 15 Lines | Decision Models",
+    title: "LangChain & LlamaIndex Citation Gate in 15 Lines",
     description:
-      "Copyable 15-line Python and TypeScript RAG citation gate for LangChain LCEL and LlamaIndex. Blocks hallucinations with calibrated EU-TEE reax-1.5 probabilities.",
+      "Copyable 15-line Python and TypeScript RAG citation gate for LangChain LCEL and LlamaIndex. Blocks hallucinations via EU-TEE reax-1.5.",
     canonicalPath: "/langchain-citation-gate",
     jsonLd,
     activeNav: "langchain",

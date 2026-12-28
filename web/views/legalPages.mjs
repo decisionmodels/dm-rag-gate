@@ -49,7 +49,7 @@ export function renderImpressumPage() {
     </section>
   `;
   return renderLayout({
-    title: "Impressum (Legal Imprint) — RAG Evidence & Citation Gate | Decision Models",
+    title: "Impressum (Legal Imprint) — RAG Evidence Gate",
     description: "Legal imprint under § 5 DDG for productivity-boost.com Betriebs UG (haftungsbeschränkt) & Co. KG, Passau, Germany.",
     canonicalPath: "/impressum",
     bodyHtml,
@@ -75,22 +75,27 @@ export function renderPrivacyPage() {
           <li><strong>No Third-Party Tracking Cookies:</strong> This website sets no advertising or cross-site tracking cookies. We record minimal, consent-free aggregate page and demo counts with no personal identifiers.</li>
         </ul>
 
-        <h2>3. Rate Limiting &amp; Server Security Logs</h2>
+        <h2>3. Public Demo Data Restriction</h2>
+        <p>
+          The login-free public checker is provided for synthetic, public, or redacted test passages only. Do not submit unredacted personal customer data through the uncontracted public demo before concluding our B2B DPA.
+        </p>
+
+        <h2>4. Rate Limiting &amp; Server Security Logs</h2>
         <p>
           To enforce the free tier (20 checks/day without login), we compute an in-memory daily salted HMAC-SHA256 hash of the requesting IP address. Daily hashes are evicted automatically at UTC midnight. Infrastructure security logs containing IP addresses are retained for at most 14 days (GDPR Art. 6(1)(f)).
         </p>
 
-        <h2>4. Stripe Checkout &amp; Pro Workspace Billing</h2>
+        <h2>5. Stripe Checkout &amp; Pro Workspace Billing</h2>
         <p>
-          When you subscribe to the Hosted Pro Workspace (€49/month net), payment processing and VAT invoicing are handled by <strong>Stripe Payments Europe, Ltd.</strong> We store only your Stripe customer/subscription IDs, workspace ID, monthly check counter, and a SHA-256 hash of your API bearer token. Statutory tax and invoice records are retained per German commercial/tax law (HGB/AO).
+          When you subscribe to the Hosted Pro Workspace (€49/month net), payment processing and VAT invoicing are handled by <strong>Stripe Payments Europe, Ltd.</strong> We store only your Stripe customer/subscription IDs, subscription status and billing period timestamps, workspace ID, versioned legal/DPA acceptance record (<code>RAG-GATE-1.0</code> / <code>DM-DPA-1.4</code> + UTC timestamp), per-period check count, and a SHA-256 hash of your API bearer token. Statutory tax and invoice records are retained per German commercial/tax law (HGB/AO).
         </p>
 
-        <h2>5. Data Processing Agreement (AVV / GDPR Art. 28)</h2>
+        <h2>6. Data Processing Agreement (AVV / GDPR Art. 28)</h2>
         <p>
-          Business customers processing personal data inside passages or support drafts are covered by the <a href="https://decisionmodels.io/legal/dpa" target="_blank" rel="noopener">Decision Models Data Processing Agreement (DPA / AVV)</a>. Do not paste unredacted sensitive personal data into the public demo before accepting the DPA.
+          B2B Pro subscribers conclude the <a href="https://decisionmodels.io/legal/dpa" target="_blank" rel="noopener">Decision Models Data Processing Agreement (DM-DPA-1.4)</a> via explicit click-acceptance prior to Stripe Checkout (recorded with customer ID, version, and UTC timestamp). Countersigned copies are available on request via <a href="mailto:info@decisionmodels.io">info@decisionmodels.io</a>.
         </p>
 
-        <h2>6. Your GDPR Rights</h2>
+        <h2>7. Your GDPR Rights</h2>
         <p>
           You have the right to access, rectify, erase, restrict, or port personal data and to lodge a complaint with a supervisory authority (in Bavaria: BayLDA, Ansbach). Contact <a href="mailto:info@decisionmodels.io">info@decisionmodels.io</a>.
         </p>
@@ -98,7 +103,7 @@ export function renderPrivacyPage() {
     </section>
   `;
   return renderLayout({
-    title: "Privacy & Zero-Retention — RAG Evidence & Citation Gate | Decision Models",
+    title: "Privacy & Zero-Retention — RAG Evidence Gate",
     description: "GDPR privacy notice, EU-TEE zero-retention data handling, rate-limit hashing, and DPA/AVV details for RAG Evidence & Citation Gate.",
     canonicalPath: "/privacy",
     bodyHtml,
@@ -109,13 +114,16 @@ export function renderTermsPage() {
   const bodyHtml = `
     <section class="section">
       <div class="container prose">
-        <h1>Terms of Use &amp; DPA Notice (AGB &amp; AVV)</h1>
-        <p><em>Last updated: 28 December 2026</em></p>
+        <h1>RAG Gate Additional Terms &amp; DPA Notice (<code>RAG-GATE-1.0</code>)</h1>
+        <p><em>Effective: 28 December 2026</em></p>
 
-        <h2>1. Scope &amp; Incorporation of Decision Models Terms</h2>
+        <h2>1. Scope, Governing Agreements &amp; DPA Formation</h2>
         <p>
           RAG Evidence &amp; Citation Gate (<code>evidence.decisionmodels.io</code>) is provided by <strong>productivity-boost.com Betriebs UG (haftungsbeschränkt) &amp; Co. KG</strong>.
-          Use of the Hosted Pro Workspace and Decision Models API is governed by the <a href="https://decisionmodels.io/legal/terms" target="_blank" rel="noopener">Decision Models Terms of Service</a> (German version prevails) and the <a href="https://decisionmodels.io/legal/dpa" target="_blank" rel="noopener">Decision Models DPA / AVV (GDPR Art. 28)</a>.
+          For Hosted Pro Workspace subscriptions (B2B only), these Additional Terms (<code>RAG-GATE-1.0</code>) incorporate by reference the <a href="https://decisionmodels.io/legal/terms" target="_blank" rel="noopener">Decision Models Terms of Service</a> (German version prevails) and the <a href="https://decisionmodels.io/legal/dpa" target="_blank" rel="noopener">Decision Models Data Processing Agreement (DM-DPA-1.4, GDPR Art. 28)</a>.
+        </p>
+        <p>
+          <strong>How acceptance is recorded for this hosted app:</strong> When a business customer ticks the acceptance box prior to Stripe Checkout and completes payment, the acceptance of <code>RAG-GATE-1.0</code> and <code>DM-DPA-1.4</code> is stored with the UTC timestamp, Stripe Customer ID, and Stripe Subscription ID (serving as the standalone-app contract formation record alongside Decision Models dashboard acceptance).
         </p>
 
         <h2>2. Decision-Support Classification (Important Limitation)</h2>
@@ -126,8 +134,8 @@ export function renderTermsPage() {
 
         <h2>3. Free Online Checker &amp; Hosted Pro Workspace</h2>
         <ul>
-          <li><strong>Free Online Checker:</strong> Provided as-is with up to 20 free EU-TEE checks per day per IP without registration.</li>
-          <li><strong>Hosted Pro Workspace (€49/month net):</strong> B2B monthly subscription via Stripe Checkout including 50,000 hosted EU-TEE checks per billing month. Unused checks do not roll over. Subscriptions can be cancelled anytime before the next billing cycle via Stripe or by emailing <a href="mailto:info@decisionmodels.io">info@decisionmodels.io</a>.</li>
+          <li><strong>Free Online Checker:</strong> Provided as-is with up to 20 free EU-TEE checks per day per IP without registration, strictly for synthetic, public, or redacted test text (max 12 sentences per check).</li>
+          <li><strong>Hosted Pro Workspace (€49/month net):</strong> B2B monthly subscription via Stripe Checkout including 50,000 hosted EU-TEE checks per Stripe billing month (max 12 sentences per check). The quota resets automatically at each Stripe subscription billing period boundary; unused checks do not roll over. API access tracks active Stripe subscription status and deactivates automatically if a subscription is cancelled or expires. Cancel anytime via Stripe or by emailing <a href="mailto:info@decisionmodels.io">info@decisionmodels.io</a>.</li>
           <li><strong>EU-TEE Capacity:</strong> <code>reax-1.5</code> executes only on attested EU-TEE nodes. If capacity is temporarily saturated, requests return an unbilled HTTP <code>503</code> rather than falling back to non-TEE hardware.</li>
         </ul>
 
@@ -139,8 +147,8 @@ export function renderTermsPage() {
     </section>
   `;
   return renderLayout({
-    title: "Terms & DPA / AVV — RAG Evidence & Citation Gate | Decision Models",
-    description: "Terms of Use, B2B subscription conditions, GDPR DPA/AVV notice, and decision-support limitations for RAG Evidence & Citation Gate.",
+    title: "Terms & DPA / AVV — RAG Evidence Gate",
+    description: "RAG Gate Additional Terms (RAG-GATE-1.0), B2B subscription conditions, GDPR DPA formation (DM-DPA-1.4), and decision-support limitations.",
     canonicalPath: "/terms",
     bodyHtml,
   });

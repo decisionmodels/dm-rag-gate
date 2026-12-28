@@ -302,9 +302,13 @@ class RagEvidenceGate:
         if not passage_list:
             raise ValueError("At least one non-empty source passage is required.")
 
-        sentences = split_sentences(answer, max_sentences=self.config.max_sentences)
+        sentences = split_sentences(answer, max_sentences=self.config.max_sentences + 1)
         if not sentences:
             raise ValueError("Answer must contain at least one verifiable sentence.")
+        if len(sentences) > self.config.max_sentences:
+            raise ValueError(
+                f"Answer exceeds max_sentences={self.config.max_sentences}; split long answers or raise max_sentences rather than leaving sentences unchecked."
+            )
 
         formatted_passages = "\n\n".join(f"[{i + 1}] {p.strip()}" for i, p in enumerate(passage_list))
         citation_check = check_deterministic_citations(answer, passage_list)

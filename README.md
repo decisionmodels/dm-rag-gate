@@ -55,6 +55,10 @@ gate = llamaindex_verify_response(query_engine.query("What is the refund policy?
 
 ## TypeScript / Node.js (`ts/`)
 
+```bash
+npm install github:decisionmodels/dm-rag-gate
+```
+
 ```ts
 import { checkRagEvidence } from "@decisionmodels/rag-gate";
 

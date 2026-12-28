@@ -5,11 +5,18 @@ import { fileURLToPath } from "node:url";
 import express from "express";
 import Stripe from "stripe";
 
-import { runEvidenceGate } from "./lib/gate.mjs";
+import { runEvidenceGate, validateGateInput } from "./lib/gate.mjs";
 import { loadVerifiedEvalResults } from "./lib/evalData.mjs";
 import { getMetricsSnapshot, isInternalRequest, recordEvent } from "./lib/metrics.mjs";
 import { checkAndConsumeFreeQuota } from "./lib/ratelimit.mjs";
-import { provisionWorkspaceForSession, verifyProToken } from "./lib/proStore.mjs";
+import {
+  applySubscriptionLifecycleUpdate,
+  CURRENT_DPA_VERSION,
+  CURRENT_TERMS_VERSION,
+  provisionWorkspaceForSession,
+  recordProUsage,
+  verifyProToken,
+} from "./lib/proStore.mjs";
 import { renderHomePage } from "./views/home.mjs";
 import {
   renderHallucinationApiPage,
@@ -25,6 +32,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const STARTED_AT = new Date().toISOString();
 const STYLES_CSS = fs.readFileSync(path.join(__dirname, "views/styles.css"), "utf8");
 const CLIENT_JS = fs.readFileSync(path.join(__dirname, "views/client.js"), "utf8");
+const OG_CARD_PATH = path.join(__dirname, "assets/og-card.png");
+const OG_CARD_PNG = fs.existsSync(OG_CARD_PATH) ? fs.readFileSync(OG_CARD_PATH) : null;
 
 export function createApp(options = {}) {
   const app = express();
@@ -33,11 +42,12 @@ export function createApp(options = {}) {
 
   const dmApiKey = options.dmApiKey ?? process.env.DM_EU_TEE_API_KEY ?? "";
   const stripeSecretKey = options.stripeSecretKey ?? process.env.STRIPE_SECRET_KEY ?? "";
+  const stripeWebhookSecret = options.stripeWebhookSecret ?? process.env.STRIPE_WEBHOOK_SECRET ?? "";
   const stripePriceId = options.stripePriceId ?? process.env.STRIPE_PRO_PRICE_ID ?? "price_1Urc1yCozVR51OgaBnEfP8fw";
   const internalMetricsToken = options.internalMetricsToken ?? process.env.INTERNAL_METRICS_TOKEN ?? "";
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
 
-  const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : null;
+  const stripe = options.stripeClient ?? (stripeSecretKey ? new Stripe(stripeSecretKey) : null);
   const evalData = options.evalData !== undefined ? options.evalData : loadVerifiedEvalResults();
 
   // Security headers
@@ -53,6 +63,64 @@ export function createApp(options = {}) {
     next();
   });
 
+  // Stripe Webhook (raw body required for signature verification)
+  app.post("/api/stripe/webhook", express.raw({ type: "application/json", limit: "128kb" }), async (req, res) => {
+    if (!stripe || !stripeWebhookSecret) {
+      return res.status(503).json({ error: "Stripe webhook secret not configured." });
+    }
+    const sig = req.headers["stripe-signature"];
+    let event;
+    try {
+      event = stripe.webhooks.constructEvent(req.body, sig, stripeWebhookSecret);
+    } catch {
+      return res.status(400).json({ error: "Invalid Stripe webhook signature." });
+    }
+
+    try {
+      if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
+        const sub = event.data.object;
+        applySubscriptionLifecycleUpdate({
+          subscriptionId: sub.id,
+          status: sub.status,
+          periodStart: sub.current_period_start,
+          periodEnd: sub.current_period_end,
+        });
+      } else if (event.type === "checkout.session.completed") {
+        const session = event.data.object;
+        if (session?.metadata?.app === "dm-rag-evidence" && session.subscription) {
+          const subId = typeof session.subscription === "string" ? session.subscription : session.subscription.id;
+          let periodStart = null;
+          let periodEnd = null;
+          let subStatus = "active";
+          try {
+            const sub = await stripe.subscriptions.retrieve(subId);
+            periodStart = sub.current_period_start;
+            periodEnd = sub.current_period_end;
+            subStatus = sub.status;
+          } catch {
+            // fallback to session creation time
+          }
+          const email = session.customer_details?.email || "";
+          provisionWorkspaceForSession({
+            sessionId: session.id,
+            customerId: typeof session.customer === "string" ? session.customer : session.customer?.id,
+            subscriptionId: subId,
+            emailDomain: email.includes("@") ? email.split("@")[1] : null,
+            periodStart,
+            periodEnd,
+            subscriptionStatus: subStatus,
+            termsVersion: session.metadata?.terms_version || CURRENT_TERMS_VERSION,
+            dpaVersion: session.metadata?.dpa_version || CURRENT_DPA_VERSION,
+            termsAcceptedAt: session.metadata?.terms_accepted_utc || null,
+          });
+        }
+      }
+      return res.json({ received: true });
+    } catch {
+      return res.status(500).json({ error: "Webhook handler error." });
+    }
+  });
+
   app.use(express.json({ limit: "64kb" }));
 
   // Static assets
@@ -61,6 +129,10 @@ export function createApp(options = {}) {
   });
   app.get("/assets/client.js", (_req, res) => {
     res.type("application/javascript; charset=utf-8").set("Cache-Control", "public, max-age=3600").send(CLIENT_JS);
+  });
+  app.get("/assets/og-card.png", (_req, res) => {
+    if (!OG_CARD_PNG) return res.status(404).end();
+    res.type("image/png").set("Cache-Control", "public, max-age=86400").send(OG_CARD_PNG);
   });
 
   // Health & SEO endpoints
@@ -157,6 +229,17 @@ export function createApp(options = {}) {
     const internal = isInternalRequest(req);
     const byokKey = String(req.headers["x-dm-api-key"] || "").trim();
     const useKey = byokKey || dmApiKey;
+    const { passages, answer, support_threshold, contradiction_threshold, preset_id } = req.body || {};
+
+    // Validate input BEFORE consuming free verification quota
+    try {
+      validateGateInput({ passages, answer });
+    } catch (err) {
+      return res.status(Number(err.status) || 400).json({
+        error: err.message || "Invalid input.",
+        code: err.code || "invalid_input",
+      });
+    }
 
     if (!byokKey) {
       const quota = checkAndConsumeFreeQuota(req);
@@ -166,7 +249,7 @@ export function createApp(options = {}) {
         res.setHeader("Retry-After", "3600");
         return res.status(429).json({
           error:
-            "Daily free limit reached (20 checks/day). Supply your own Decision Models API key (BYOK) or upgrade to Hosted Pro (€49/mo for 50,000 checks).",
+            "Daily free limit reached (20 checks/day). Supply your own Decision Models API key (BYOK) or upgrade to Hosted Pro (€49/mo for 50,000 checks/billing month).",
           code: "free_quota_exceeded",
           reset_utc: quota.resetUtc,
         });
@@ -174,7 +257,6 @@ export function createApp(options = {}) {
     }
 
     try {
-      const { passages, answer, support_threshold, contradiction_threshold, preset_id } = req.body || {};
       const result = await runEvidenceGate({
         passages,
         answer,
@@ -199,21 +281,33 @@ export function createApp(options = {}) {
     }
   });
 
-  // Hosted Pro Authenticated API
+  // Hosted Pro Authenticated API (reconciles Stripe subscription status & billing-period quota)
   app.post("/api/pro/check", async (req, res) => {
     const auth = String(req.headers.authorization || "");
     const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-    const verified = verifyProToken(token);
+    const verified = await verifyProToken(token, { stripe });
     if (!verified) {
       return res.status(401).json({ error: "Invalid or missing Pro API bearer token." });
     }
     if (!verified.ok) {
-      return res.status(429).json({
-        error: "Monthly Pro workspace quota (50,000 checks) exceeded. Contact info@decisionmodels.io to raise your cap.",
-      });
+      const status = verified.status || 403;
+      const msg =
+        verified.reason === "subscription_inactive"
+          ? "Pro workspace subscription is no longer active. Renew via https://evidence.decisionmodels.io/pro."
+          : verified.reason === "monthly_quota_exceeded"
+          ? "Billing-period Pro workspace quota (50,000 checks) exceeded. Contact info@decisionmodels.io to raise your cap."
+          : "Unable to verify subscription state right now. Please retry shortly.";
+      return res.status(status).json({ error: msg, code: verified.reason });
     }
+
+    const { passages, answer, support_threshold, contradiction_threshold } = req.body || {};
     try {
-      const { passages, answer, support_threshold, contradiction_threshold } = req.body || {};
+      validateGateInput({ passages, answer });
+    } catch (err) {
+      return res.status(Number(err.status) || 400).json({ error: err.message, code: err.code || "invalid_input" });
+    }
+
+    try {
       const result = await runEvidenceGate({
         passages,
         answer,
@@ -222,10 +316,14 @@ export function createApp(options = {}) {
         contradictionThreshold: contradiction_threshold,
         fetchImpl,
       });
+      recordProUsage(verified.workspace);
       res.setHeader(
         "X-Workspace-Quota-Remaining",
-        String(Math.max(0, verified.workspace.monthly_quota - verified.workspace.used_this_month))
+        String(Math.max(0, verified.workspace.monthly_quota - verified.workspace.used_in_period))
       );
+      if (verified.workspace.period_end) {
+        res.setHeader("X-Workspace-Period-End", new Date(verified.workspace.period_end * 1000).toISOString());
+      }
       return res.json(result);
     } catch (err) {
       return res.status(Number(err.status) || 500).json({ error: err.message || "Verification failed." });
@@ -239,8 +337,11 @@ export function createApp(options = {}) {
     }
     const { terms_accepted, source_path } = req.body || {};
     if (!terms_accepted) {
-      return res.status(400).json({ error: "Please accept the B2B Terms and GDPR DPA/AVV before starting checkout." });
+      return res
+        .status(400)
+        .json({ error: "Please accept the B2B Terms (RAG-GATE-1.0) and GDPR DPA (DM-DPA-1.4) before starting checkout." });
     }
+    const acceptedUtc = new Date().toISOString();
     try {
       const session = await stripe.checkout.sessions.create({
         mode: "subscription",
@@ -253,11 +354,19 @@ export function createApp(options = {}) {
         cancel_url: `${SITE_ORIGIN}/checkout/cancel`,
         metadata: {
           app: "dm-rag-evidence",
-          terms_accepted_utc: new Date().toISOString(),
+          terms_version: CURRENT_TERMS_VERSION,
+          dpa_version: CURRENT_DPA_VERSION,
+          terms_accepted_utc: acceptedUtc,
           source_path: String(source_path || "/").slice(0, 80),
         },
         subscription_data: {
-          metadata: { app: "dm-rag-evidence", plan: "pro_50k" },
+          metadata: {
+            app: "dm-rag-evidence",
+            plan: "pro_50k",
+            terms_version: CURRENT_TERMS_VERSION,
+            dpa_version: CURRENT_DPA_VERSION,
+            terms_accepted_utc: acceptedUtc,
+          },
         },
       });
       return res.json({ url: session.url, session_id: session.id });
@@ -277,7 +386,7 @@ export function createApp(options = {}) {
       );
     }
     try {
-      const session = await stripe.checkout.sessions.retrieve(sessionId);
+      const session = await stripe.checkout.sessions.retrieve(sessionId, { expand: ["subscription"] });
       if (session.payment_status !== "paid" && session.status !== "complete") {
         return res.status(402).send(
           renderCheckoutSuccessPage({
@@ -286,13 +395,21 @@ export function createApp(options = {}) {
           })
         );
       }
+      const subObj = typeof session.subscription === "object" && session.subscription ? session.subscription : null;
+      const subId = subObj ? subObj.id : typeof session.subscription === "string" ? session.subscription : null;
       const email = session.customer_details?.email || "";
       const emailDomain = email.includes("@") ? email.split("@")[1] : null;
       const prov = provisionWorkspaceForSession({
         sessionId: session.id,
         customerId: typeof session.customer === "string" ? session.customer : session.customer?.id,
-        subscriptionId: typeof session.subscription === "string" ? session.subscription : session.subscription?.id,
+        subscriptionId: subId,
         emailDomain,
+        periodStart: subObj?.current_period_start || null,
+        periodEnd: subObj?.current_period_end || null,
+        subscriptionStatus: subObj?.status || "active",
+        termsVersion: session.metadata?.terms_version || CURRENT_TERMS_VERSION,
+        dpaVersion: session.metadata?.dpa_version || CURRENT_DPA_VERSION,
+        termsAcceptedAt: session.metadata?.terms_accepted_utc || null,
       });
       if (!prov.existing) {
         recordEvent("checkouts_completed", { internal: isInternalRequest(req) });
@@ -302,10 +419,9 @@ export function createApp(options = {}) {
           ok: true,
           workspace: prov.workspace,
           rawToken: prov.raw_token || null,
-          existing: prov.existing,
         })
       );
-    } catch (err) {
+    } catch {
       return res.status(502).send(
         renderCheckoutSuccessPage({
           ok: false,
@@ -345,7 +461,7 @@ export function createApp(options = {}) {
   app.use((_req, res) => {
     res.status(404).type("text/html; charset=utf-8").send(
       renderLayout({
-        title: "Page Not Found — RAG Evidence & Citation Gate",
+        title: "Page Not Found — RAG Evidence Gate",
         description: "Requested page was not found.",
         canonicalPath: "/",
         bodyHtml: `<section class="section"><div class="container prose"><h1>404 — Page not found</h1><p>Return to the <a href="/">RAG Evidence &amp; Citation Gate live checker</a>.</p></div></section>`,

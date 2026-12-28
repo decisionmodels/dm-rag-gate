@@ -1,0 +1,29 @@
+{
+  "name": "@decisionmodels/rag-gate",
+  "version": "0.1.0",
+  "description": "EU-TEE RAG Evidence & Citation Gate powered by Decision Models reax-1.5 — sentence-level supported/contradicted/unsupported probabilities and send/regenerate/escalate routing.",
+  "type": "module",
+  "main": "./ts/index.mjs",
+  "types": "./ts/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./ts/index.d.ts",
+      "import": "./ts/index.mjs"
+    }
+  },
+  "files": [
+    "ts/index.mjs",
+    "ts/index.d.ts",
+    "ts/README.md",
+    "LICENSE"
+  ],
+  "homepage": "https://evidence.decisionmodels.io",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/decisionmodels/dm-rag-gate.git"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

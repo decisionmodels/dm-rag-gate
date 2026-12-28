@@ -4,16 +4,26 @@ import path from "node:path";
 
 const DATA_DIR = process.env.DATA_DIR || path.resolve("./data");
 const STORE_FILE = path.join(DATA_DIR, "pro-workspaces.json");
+const SUBSCRIPTION_CACHE_TTL_MS = 5 * 60 * 1000;
+const ACTIVE_SUBSCRIPTION_STATUSES = new Set(["active", "trialing"]);
+
+export const CURRENT_TERMS_VERSION = "RAG-GATE-1.0";
+export const CURRENT_DPA_VERSION = "DM-DPA-1.4";
 
 function loadStore() {
   try {
     if (fs.existsSync(STORE_FILE)) {
-      return JSON.parse(fs.readFileSync(STORE_FILE, "utf8"));
+      const parsed = JSON.parse(fs.readFileSync(STORE_FILE, "utf8"));
+      return {
+        by_session: parsed.by_session || {},
+        by_token_hash: parsed.by_token_hash || {},
+        by_subscription: parsed.by_subscription || {},
+      };
     }
   } catch {
-    // ignore
+    // ignore corrupted file
   }
-  return { by_session: {}, by_token_hash: {} };
+  return { by_session: {}, by_token_hash: {}, by_subscription: {} };
 }
 
 let store = loadStore();
@@ -29,46 +39,137 @@ function hashToken(token) {
   return crypto.createHash("sha256").update(String(token)).digest("hex");
 }
 
-export function provisionWorkspaceForSession({ sessionId, customerId, subscriptionId, emailDomain = null }) {
+export function provisionWorkspaceForSession({
+  sessionId,
+  customerId,
+  subscriptionId,
+  emailDomain = null,
+  periodStart = null,
+  periodEnd = null,
+  subscriptionStatus = "active",
+  termsVersion = CURRENT_TERMS_VERSION,
+  dpaVersion = CURRENT_DPA_VERSION,
+  termsAcceptedAt = null,
+}) {
   if (store.by_session[sessionId]) {
     return { existing: true, workspace: store.by_session[sessionId] };
   }
+  const nowIso = new Date().toISOString();
   const token = `rg_pro_${crypto.randomBytes(24).toString("hex")}`;
   const tokenHash = hashToken(token);
+  const pStart = Number(periodStart) || Math.floor(Date.now() / 1000);
+  const pEnd = Number(periodEnd) || pStart + 30 * 86400;
+
   const record = {
     workspace_id: `ws_${crypto.randomBytes(8).toString("hex")}`,
     stripe_session_id: sessionId,
     stripe_customer_id: customerId || null,
     stripe_subscription_id: subscriptionId || null,
+    subscription_status: subscriptionStatus,
     email_domain: emailDomain,
     plan: "pro_50k",
     monthly_quota: 50000,
-    used_this_month: 0,
-    month_key: new Date().toISOString().slice(0, 7),
-    created_at: new Date().toISOString(),
+    used_in_period: 0,
+    period_start: pStart,
+    period_end: pEnd,
+    last_stripe_sync_ms: Date.now(),
+    legal_acceptance: {
+      terms_version: termsVersion,
+      dpa_version: dpaVersion,
+      accepted_at_utc: termsAcceptedAt || nowIso,
+      channel: "stripe_checkout_clickwrap",
+    },
+    created_at: nowIso,
     token_prefix: token.slice(0, 14),
     token_hash: tokenHash,
-    active: true,
+    active: ACTIVE_SUBSCRIPTION_STATUSES.has(subscriptionStatus),
   };
-  store.by_session[sessionId] = { workspace_id: record.workspace_id, token_prefix: record.token_prefix, created_at: record.created_at };
+
+  store.by_session[sessionId] = {
+    workspace_id: record.workspace_id,
+    token_prefix: record.token_prefix,
+    created_at: record.created_at,
+  };
   store.by_token_hash[tokenHash] = record;
+  if (subscriptionId) {
+    store.by_subscription[subscriptionId] = tokenHash;
+  }
   saveStore();
   return { existing: false, workspace: record, raw_token: token };
 }
 
-export function verifyProToken(token) {
+export function applySubscriptionLifecycleUpdate({ subscriptionId, status, periodStart, periodEnd }) {
+  if (!subscriptionId) return false;
+  const tokenHash = store.by_subscription[subscriptionId];
+  if (!tokenHash) return false;
+  const rec = store.by_token_hash[tokenHash];
+  if (!rec) return false;
+
+  rec.subscription_status = status || rec.subscription_status;
+  rec.active = ACTIVE_SUBSCRIPTION_STATUSES.has(rec.subscription_status);
+  if (periodStart && Number(periodStart) !== Number(rec.period_start)) {
+    rec.period_start = Number(periodStart);
+    rec.used_in_period = 0;
+  }
+  if (periodEnd) {
+    rec.period_end = Number(periodEnd);
+  }
+  rec.last_stripe_sync_ms = Date.now();
+  saveStore();
+  return true;
+}
+
+export async function verifyProToken(token, { stripe = null, nowMs = Date.now() } = {}) {
   if (!token || !String(token).startsWith("rg_pro_")) return null;
   const rec = store.by_token_hash[hashToken(token)];
-  if (!rec || !rec.active) return null;
-  const monthKey = new Date().toISOString().slice(0, 7);
-  if (rec.month_key !== monthKey) {
-    rec.month_key = monthKey;
-    rec.used_this_month = 0;
+  if (!rec) return null;
+
+  // Reconcile subscription status & exact billing period against Stripe when cache TTL expires or period rolled over
+  const periodExpired = rec.period_end && nowMs / 1000 >= rec.period_end;
+  const cacheStale = !rec.last_stripe_sync_ms || nowMs - rec.last_stripe_sync_ms > SUBSCRIPTION_CACHE_TTL_MS;
+
+  if (stripe && rec.stripe_subscription_id && (cacheStale || periodExpired)) {
+    try {
+      const sub = await stripe.subscriptions.retrieve(rec.stripe_subscription_id);
+      rec.subscription_status = sub.status;
+      rec.active = ACTIVE_SUBSCRIPTION_STATUSES.has(sub.status);
+      if (sub.current_period_start && Number(sub.current_period_start) !== Number(rec.period_start)) {
+        rec.period_start = Number(sub.current_period_start);
+        rec.used_in_period = 0;
+      }
+      if (sub.current_period_end) {
+        rec.period_end = Number(sub.current_period_end);
+      }
+      rec.last_stripe_sync_ms = nowMs;
+      saveStore();
+    } catch {
+      // If Stripe is briefly unreachable and period hasn't expired, keep cached state; if period expired, require sync
+      if (periodExpired) {
+        return { ok: false, status: 503, reason: "subscription_sync_unavailable", workspace: rec };
+      }
+    }
   }
-  if (rec.used_this_month >= rec.monthly_quota) {
-    return { ok: false, reason: "monthly_quota_exceeded", workspace: rec };
+
+  if (!rec.active) {
+    return { ok: false, status: 402, reason: "subscription_inactive", workspace: rec };
   }
-  rec.used_this_month += 1;
-  saveStore();
+
+  // Backward compat if an old record had used_this_month
+  if (typeof rec.used_in_period !== "number") {
+    rec.used_in_period = Number(rec.used_this_month || 0);
+  }
+
+  if (rec.used_in_period >= rec.monthly_quota) {
+    return { ok: false, status: 429, reason: "monthly_quota_exceeded", workspace: rec };
+  }
+
   return { ok: true, workspace: rec };
+}
+
+export function recordProUsage(workspace) {
+  if (!workspace || !workspace.token_hash) return;
+  const rec = store.by_token_hash[workspace.token_hash];
+  if (!rec) return;
+  rec.used_in_period = Number(rec.used_in_period || 0) + 1;
+  saveStore();
 }

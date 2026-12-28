@@ -35,6 +35,29 @@ export function renderHomePage(evalData) {
       </p>`
     : `<p style="font-size:14px;color:var(--ink-muted);">Reproducible 50-case bilingual RAG evaluation dataset available on <a href="https://github.com/decisionmodels/dm-rag-gate/tree/main/eval" target="_blank" rel="noopener">GitHub (decisionmodels/dm-rag-gate)</a>.</p>`;
 
+  const visibleFaqs = [
+    {
+      q: "How is this different from prompting GPT-4o or Claude as a judge?",
+      a: "Autoregressive LLM judges generate verbose prose, add latency, and charge for output tokens. reax-1.5 is a dedicated Jev-compatible typed-decision model that evaluates up to 3 claims per call inside an attested EU TEE and returns structured probability distributions across supported, contradicted, and unsupported at $0.041 per million input tokens (output free).",
+    },
+    {
+      q: "Can I migrate from Patronus Lynx to RAG Evidence Gate?",
+      a: "Yes. Patronus AI permanently retired its evaluation platform and hosted Lynx product (leaving only the research paper). RAG Evidence Gate provides MIT-licensed Python and TypeScript SDKs plus a hosted EU-TEE REST endpoint with sentence-level supported/contradicted/unsupported probabilities and send/regenerate/escalate routing.",
+    },
+    {
+      q: "Does RAG Evidence Gate guarantee that a response is factually true in the real world?",
+      a: "No. A citation gate verifies whether each claim in a drafted answer is supported by, contradicted by, or unsupported by the source passages you supply. If your underlying knowledge base article is outdated, a grounded claim can still be factually wrong. Use it as a fast pre-send decision-support gate with human escalation on critical or contradicted claims.",
+    },
+    {
+      q: "What happens to our passages and support answers under GDPR?",
+      a: "All requests execute exclusively on attested EU Trusted Execution Environment nodes (AMD SEV-SNP + NVIDIA Confidential Computing) with no fallback to non-TEE or non-EU hardware. Request and response bodies are never written to application logs or used for training. Businesses receive GDPR Art. 28 DPA/AVV coverage (DM-DPA-1.4) recorded at checkout.",
+    },
+    {
+      q: "Can I test my own API key or self-host the SDK?",
+      a: "Yes. Click 'Use your own Decision Models API key (BYOK)' in the checker above (your key is sent only for that request and never stored), or install our MIT-licensed dm-rag-gate Python or TypeScript SDK directly from GitHub.",
+    },
+  ];
+
   const jsonLd = [
     {
       "@context": "https://schema.org",
@@ -44,10 +67,10 @@ export function renderHomePage(evalData) {
       operatingSystem: "Web, Linux, macOS, Windows",
       url: SITE_ORIGIN,
       description:
-        "Verify RAG and customer-support bot answers sentence-by-sentence against retrieved source passages inside an attested EU Trusted Execution Environment (reax-1.5). Returns calibrated supported, contradicted, and unsupported probabilities plus send, regenerate, or escalate routing.",
+        "Verify RAG and customer-support bot answers sentence-by-sentence against retrieved source passages inside an attested EU Trusted Execution Environment (reax-1.5). Returns supported, contradicted, and unsupported probabilities plus send, regenerate, or escalate routing.",
       offers: [
         { "@type": "Offer", name: "Free Online Checker", price: "0", priceCurrency: "EUR" },
-        { "@type": "Offer", name: "Hosted Pro Workspace (50,000 checks/mo)", price: "49", priceCurrency: "EUR" },
+        { "@type": "Offer", name: "Hosted Pro Workspace (50,000 checks/billing month)", price: "49", priceCurrency: "EUR" },
       ],
       provider: {
         "@type": "Organization",
@@ -58,40 +81,11 @@ export function renderHomePage(evalData) {
     {
       "@context": "https://schema.org",
       "@type": "FAQPage",
-      mainEntity: [
-        {
-          "@type": "Question",
-          name: "How is RAG Evidence Gate different from an LLM-as-a-Judge?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "Instead of generating slow, uncalibrated prose explanations with a frontier LLM, reax-1.5 is a dedicated typed-decision model running in an attested EU TEE that returns exact calibrated probabilities for supported, contradicted, and unsupported per sentence in milliseconds at USD 0.041 per million input tokens (output free).",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "Can I migrate from Patronus Lynx to RAG Evidence Gate?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "Yes. Patronus AI retired its evaluation platform and Lynx product. RAG Evidence Gate provides drop-in Python and TypeScript SDKs plus a hosted EU-TEE REST endpoint with sentence-level groundedness probabilities and send/regenerate/escalate routing.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "Are my passages or customer answers stored or used for training?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "No. Requests run on attested EU-TEE hardware (AMD SEV-SNP + NVIDIA Confidential Computing) with a zero-retention default. Request and response bodies are never written to application logs or used for model training, and a GDPR Art. 28 DPA/AVV is included.",
-          },
-        },
-        {
-          "@type": "Question",
-          name: "Does RAG Evidence Gate certify whether a claim is true in the real world?",
-          acceptedAnswer: {
-            "@type": "Answer",
-            text: "No. It strictly verifies whether each claim in a drafted answer is supported by, contradicted by, or unsupported by the source passages you supply. If a source document itself is outdated, the gate cannot verify external world truth.",
-          },
-        },
-      ],
+      mainEntity: visibleFaqs.map((item) => ({
+        "@type": "Question",
+        name: item.q,
+        acceptedAnswer: { "@type": "Answer", text: item.a },
+      })),
     },
   ];
 
@@ -105,11 +99,11 @@ export function renderHomePage(evalData) {
         </div>
         <h1>Stop RAG hallucinations before they reach customers.</h1>
         <p class="hero-sub">
-          Verify every drafted support or documentation answer sentence-by-sentence against your retrieved source passages in milliseconds — calibrated <code>supported</code> / <code>contradicted</code> / <code>unsupported</code> probabilities and a direct <code>send</code> / <code>regenerate</code> / <code>escalate</code> gate.
+          Verify every drafted support or documentation answer sentence-by-sentence against your retrieved source passages inside an attested EU TEE — returning typed-decision <code>supported</code> / <code>contradicted</code> / <code>unsupported</code> probabilities and a direct <code>send</code> / <code>regenerate</code> / <code>escalate</code> gate.
         </p>
         <div class="anchor-strip">
-          <span><strong>$0.041 / 1M</strong> input tokens EU-TEE (output free)</span>
-          <span>vs. <strong>AWS Bedrock $0.10 / 1K</strong> &amp; <strong>Azure $0.38 / 1K</strong></span>
+          <span><strong>$0.041 / 1M input tokens</strong> (EU-TEE, output free; ~$0.015 / 1K benchmark checks)</span>
+          <span>vs. <strong>AWS Bedrock $0.10 / 1K text units</strong> (1,000 chars) &amp; <strong>Azure $0.375 / 1K text records</strong> (1,000 chars)</span>
           <span><strong>20 free checks/day</strong> · no login required</span>
         </div>
 
@@ -136,10 +130,14 @@ export function renderHomePage(evalData) {
             <div class="checker-pane">
               <div class="field-head">
                 <label for="answer-input">2. Drafted RAG / Bot Answer</label>
-                <span class="field-hint">Checked sentence-by-sentence</span>
+                <span class="field-hint">Max 12 sentences per check</span>
               </div>
               <textarea id="answer-input" class="code-input" spellcheck="false">${escapeHtml(defaultPreset.answer)}</textarea>
             </div>
+          </div>
+
+          <div style="padding:8px 16px;background:#f8fafc;border-top:1px solid var(--border);font-size:12px;color:var(--ink-muted);">
+            <strong>Public demo notice:</strong> Submit synthetic or redacted passages only. Do not paste unredacted personal customer data until you have accepted the B2B DPA (<a href="/terms">Terms &amp; DPA</a>).
           </div>
 
           <div class="checker-controls">
@@ -160,8 +158,9 @@ export function renderHomePage(evalData) {
             <a href="https://decisionmodels.io" target="_blank" rel="noopener" style="font-size:12px;">Get API key →</a>
           </div>
 
+          <div id="checker-error" class="error-box" style="display:none;margin:12px 16px 14px;" role="alert"></div>
+
           <div class="result-panel is-hidden" id="result-panel" aria-live="polite">
-            <div id="checker-error" class="error-box" style="display:none;"></div>
             <div class="decision-banner" id="decision-banner">
               <div>
                 <span class="decision-badge" id="decision-badge">—</span>
@@ -191,7 +190,7 @@ export function renderHomePage(evalData) {
             </div>
 
             <div class="post-result-cta">
-              <p><strong>Ready to gate your production RAG bot?</strong> Get 50,000 hosted EU-TEE checks/month, threshold tuning, eval sets &amp; escalation webhook for <strong>€49/mo net</strong> — or call <code>reax-1.5</code> directly at $0.041/1M tokens.</p>
+              <p><strong>Ready to gate your production RAG bot?</strong> Get 50,000 hosted EU-TEE checks per billing month, per-request threshold tuning, and reproducible 50-case regression evals for <strong>€49/mo net</strong> — or call <code>reax-1.5</code> directly at $0.041/1M input tokens.</p>
               <a href="#pricing" class="btn btn-primary btn-sm">Upgrade to Pro (€49/mo) →</a>
             </div>
           </div>
@@ -213,23 +212,23 @@ export function renderHomePage(evalData) {
       <div class="container">
         <div class="section-head">
           <h2>Transparent Cost &amp; EU Compliance Comparison</h2>
-          <p>Verified against live vendor pricing pages. No hyperscaler lock-in, no self-hosted GPU ops, and attested EU Trusted Execution Environments out of the box.</p>
+          <p>Checked against live vendor pricing APIs and docs (28 Dec 2026). No hyperscaler lock-in, no self-hosted GPU ops, and attested EU Trusted Execution Environments out of the box.</p>
         </div>
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr>
                 <th>Solution</th>
-                <th>Verified Public Pricing</th>
+                <th>Published List Pricing (as of 28 Dec 2026)</th>
                 <th>EU-TEE &amp; Zero Retention</th>
                 <th>Cloud Lock-In</th>
-                <th>Status (Dec 2026)</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
               <tr class="is-highlight">
                 <td><strong>Decision Models RAG Gate</strong><br><small><code>reax-1.5</code> EU-TEE / Hosted Pro</small></td>
-                <td><strong>$0.041 / 1M input tokens</strong> (output free; ~$0.00012 per 3K-token check) · Hosted Pro <strong>€49/mo net</strong> (50K checks)</td>
+                <td><strong>$0.041 / 1M input tokens</strong> (output free; ~$0.015 per 1,000 benchmark checks) · Hosted Pro <strong>€49/mo net</strong> (50K checks/billing month)</td>
                 <td><strong>Yes</strong> — AMD SEV-SNP + NVIDIA CC attested EU nodes, GDPR DPA, zero content logging</td>
                 <td>None (HTTPS API + MIT Python/TS SDK)</td>
                 <td><strong>Live &amp; GA</strong></td>
@@ -243,14 +242,14 @@ export function renderHomePage(evalData) {
               </tr>
               <tr>
                 <td><strong>AWS Bedrock Contextual Grounding</strong></td>
-                <td>$0.10 per 1,000 text units (up to 1,000 chars each)</td>
-                <td>AWS Guardrails (non-TEE standard cloud)</td>
+                <td>$0.10 per 1,000 text units (up to 1,000 chars each, source + query + response)</td>
+                <td>AWS Guardrails (standard cloud, non-TEE)</td>
                 <td>AWS Bedrock account &amp; IAM required</td>
                 <td>Active (<a href="/vs-aws-bedrock-groundedness">compare</a>)</td>
               </tr>
               <tr>
                 <td><strong>Azure AI Content Safety Groundedness</strong></td>
-                <td>$0.38 per 1,000 text records (5,000 free/mo, up to 1,000 chars each)</td>
+                <td>$0.375 per 1,000 Standard text records (West Europe Retail Prices API, up to 1,000 chars each; F0 free tier lists Groundedness as N/A)</td>
                 <td>Azure regional cloud (non-TEE)</td>
                 <td>Azure subscription &amp; resource required</td>
                 <td>Active (<a href="/vs-aws-bedrock-groundedness">compare</a>)</td>
@@ -279,12 +278,12 @@ export function renderHomePage(evalData) {
             <div>
               <span class="pill">Free Online Checker</span>
               <div class="price-tag">€0 <small>/ forever</small></div>
-              <p style="font-size:13.5px;color:var(--ink-muted);">Test real EU-TEE sentence verification in 10 seconds with zero signup.</p>
+              <p style="font-size:13.5px;color:var(--ink-muted);">Test real EU-TEE sentence verification in 10 seconds with zero signup (synthetic/redacted text).</p>
               <ul class="feature-list">
-                <li>20 live EU-TEE checks per day (no login)</li>
-                <li>Sentence-level <code>supported</code> / <code>contradicted</code> / <code>unsupported</code> scores</li>
-                <li>Deterministic quote &amp; URL citation checks</li>
-                <li>Copyable Python, LangChain &amp; TypeScript snippets</li>
+                <li>20 live EU-TEE checks per day (no login; invalid inputs don't consume quota)</li>
+                <li>Sentence-level <code>supported</code> / <code>contradicted</code> / <code>unsupported</code> probabilities</li>
+                <li>Deterministic quote, bracket &amp; URL citation checks</li>
+                <li>Copyable Python, LangChain, TypeScript &amp; cURL snippets</li>
               </ul>
             </div>
             <a href="#checker" class="btn btn-outline">Use Free Checker ↑</a>
@@ -292,19 +291,19 @@ export function renderHomePage(evalData) {
 
           <div class="price-card is-featured">
             <div>
-              <span class="pill pill-blue">Most Popular · Production Ready</span>
+              <span class="pill pill-blue">Hosted Pro · Production Ready</span>
               <div class="price-tag">€49 <small>/ month net</small></div>
               <p style="font-size:13.5px;color:var(--ink-muted);">Hosted Pro Workspace for SaaS &amp; support-AI teams shipping RAG bots in production.</p>
               <ul class="feature-list">
-                <li><strong>50,000 hosted EU-TEE checks / month</strong> (<code>reax-1.5</code>)</li>
-                <li>Dedicated <code>POST /api/pro/check</code> gate key issued immediately after checkout</li>
-                <li>Per-domain threshold tuning (<code>send</code> / <code>regenerate</code> / <code>escalate</code>)</li>
-                <li>Reproducible 50+ case regression eval suite &amp; JSONL audit metadata</li>
-                <li>GDPR Art. 28 DPA / AVV included · zero content retention · cancel anytime</li>
+                <li><strong>50,000 hosted EU-TEE checks / billing month</strong> (<code>reax-1.5</code>, up to 12 sentences/check)</li>
+                <li>Dedicated <code>POST /api/pro/check</code> bearer token issued immediately after checkout</li>
+                <li>Per-request <code>support_threshold</code> &amp; <code>contradiction_threshold</code> tuning</li>
+                <li>Reproducible 50-case regression eval suite &amp; zero-retention processing</li>
+                <li>GDPR Art. 28 DPA/AVV (<code>DM-DPA-1.4</code>) &amp; B2B Stripe VAT invoice · cancel anytime</li>
               </ul>
               <label class="consent-box" for="pro-consent">
                 <input type="checkbox" id="pro-consent">
-                <span>B2B order: I accept the <a href="/terms" target="_blank">Terms &amp; Additional Gate Terms</a> and <a href="https://decisionmodels.io/legal/dpa" target="_blank" rel="noopener">GDPR DPA/AVV</a>. VAT is calculated in Stripe Checkout.</span>
+                <span>B2B order: I accept the <a href="/terms" target="_blank">RAG Gate Terms (<code>RAG-GATE-1.0</code>)</a> and <a href="https://decisionmodels.io/legal/dpa" target="_blank" rel="noopener">Decision Models GDPR DPA (<code>DM-DPA-1.4</code>)</a>. Acceptance version &amp; timestamp are recorded with your Stripe subscription.</span>
               </label>
               <div id="pro-consent-error" style="display:none;color:var(--red);font-size:12px;margin-bottom:8px;">Please confirm the B2B Terms &amp; DPA checkbox before continuing to Stripe Checkout.</div>
             </div>
@@ -320,7 +319,7 @@ export function renderHomePage(evalData) {
                 <li>Output tokens free (EUR 0.036 / USD 0.041 per 1M input)</li>
                 <li>EU-TEE <code>reax-1.5</code> (up to 3 claims per call, 28K context)</li>
                 <li>200 free one-time starter requests on <code>decisionmodels.io</code></li>
-                <li>MIT Python &amp; TypeScript packages on GitHub</li>
+                <li>MIT Python &amp; TypeScript packages installable straight from GitHub</li>
               </ul>
             </div>
             <a href="https://decisionmodels.io" target="_blank" rel="noopener" class="btn btn-outline">Get Direct API Key →</a>
@@ -338,19 +337,19 @@ export function renderHomePage(evalData) {
         <div class="cards-grid">
           <div class="info-card">
             <h3><a href="/patronus-lynx-alternative">Patronus Lynx Alternative (2026) →</a></h3>
-            <p>Patronus retired its evaluation platform and Lynx product. Migrate your hallucination gate to EU-TEE <code>reax-1.5</code> in under 15 lines of code.</p>
+            <p>Patronus retired its evaluation platform and hosted Lynx product. Migrate your hallucination gate to EU-TEE <code>reax-1.5</code> in under 15 lines of code.</p>
           </div>
           <div class="info-card">
             <h3><a href="/rag-hallucination-check-api">EU RAG Hallucination Check API →</a></h3>
-            <p>Full REST contract, deterministic quote/URL verification, calibrated probability bars, and zero-retention EU-TEE architecture.</p>
+            <p>Full REST contract, deterministic quote/URL verification, per-sentence probability bars, and zero-retention EU-TEE architecture.</p>
           </div>
           <div class="info-card">
             <h3><a href="/vs-aws-bedrock-groundedness">vs AWS Bedrock &amp; Azure Groundedness →</a></h3>
-            <p>Unit-cost math comparing AWS Bedrock ($0.10/1K) and Azure ($0.38/1K) against Decision Models EU-TEE ($0.041/1M tokens) without cloud lock-in.</p>
+            <p>Unit-cost math comparing AWS Bedrock ($0.10/1K text units) and Azure ($0.375/1K text records) against Decision Models EU-TEE ($0.041/1M tokens) without cloud lock-in.</p>
           </div>
           <div class="info-card">
             <h3><a href="/langchain-citation-gate">LangChain &amp; LlamaIndex Citation Gate →</a></h3>
-            <p>Copyable LCEL <code>RunnableLambda</code> and LlamaIndex postprocessor middleware that blocks unsupported answers before users see them.</p>
+            <p>Copyable LCEL <code>RunnableLambda</code> and LlamaIndex verification middleware that blocks unsupported answers before users see them.</p>
           </div>
         </div>
       </div>
@@ -362,22 +361,15 @@ export function renderHomePage(evalData) {
           <h2>Frequently Asked Questions</h2>
         </div>
         <div class="faq-list">
-          <details class="faq-item" open>
-            <summary>How is this different from prompting GPT-4o or Claude as a judge?</summary>
-            <p>Autoregressive LLM judges generate verbose text, add seconds of latency, and produce poorly calibrated confidence scores. <code>reax-1.5</code> is a dedicated Jev-compatible typed-decision model that evaluates up to 3 claims per call inside an attested EU TEE and returns calibrated probability distributions across <code>supported</code>, <code>contradicted</code>, and <code>unsupported</code> in a single forward pass at $0.041 per million input tokens (output free).</p>
-          </details>
-          <details class="faq-item">
-            <summary>Does RAG Evidence Gate guarantee that a response is factually true in the real world?</summary>
-            <p>No. A citation gate verifies whether every claim in a drafted answer is entailed by, contradicted by, or unsupported by the source passages you pass in. If your underlying knowledge base article is outdated, a grounded claim can still be factually outdated. Use it as a fast pre-send decision-support gate with human escalation on critical or contradicted claims.</p>
-          </details>
-          <details class="faq-item">
-            <summary>What happens to our passages and support answers under GDPR?</summary>
-            <p>All requests execute exclusively on attested EU Trusted Execution Environment nodes (AMD SEV-SNP + NVIDIA Confidential Computing) with zero fallback to non-TEE or non-EU hardware. Request and response bodies are never written to application logs or used for training. Businesses receive a GDPR Art. 28 Data Processing Agreement (AVV/DPA).</p>
-          </details>
-          <details class="faq-item">
-            <summary>Can I test my own API key or self-host the SDK?</summary>
-            <p>Yes. Click "Use your own Decision Models API key (BYOK)" in the checker above (your key is sent only for that request and never stored), or install our MIT-licensed <code>dm-rag-gate</code> Python/TypeScript SDK directly from GitHub.</p>
-          </details>
+          ${visibleFaqs
+            .map(
+              (item, idx) => `
+          <details class="faq-item"${idx === 0 ? " open" : ""}>
+            <summary>${escapeHtml(item.q)}</summary>
+            <p>${escapeHtml(item.a)}</p>
+          </details>`
+            )
+            .join("")}
         </div>
       </div>
     </section>
@@ -385,13 +377,13 @@ export function renderHomePage(evalData) {
 
   const extraScripts = `
     <script>window.__RAG_PRESETS__ = ${JSON.stringify(PRESETS).replace(/</g, "\\u003c")};</script>
-    <script src="/assets/client.js?v=1" defer></script>
+    <script src="/assets/client.js?v=2" defer></script>
   `;
 
   return renderLayout({
-    title: "RAG Evidence & Citation Gate — EU-TEE Hallucination Check API | Decision Models",
+    title: "RAG Evidence & Citation Gate — EU-TEE API | Decision Models",
     description:
-      "Stop RAG hallucinations before customers see them. Sentence-level supported/contradicted/unsupported probabilities in attested EU-TEE (reax-1.5). Free online checker (20/day, no login), Patronus Lynx replacement, LangChain/LlamaIndex SDK & €49/mo Pro.",
+      "Verify RAG answers sentence-by-sentence in attested EU-TEE (reax-1.5). Free checker (20/day, no login), Patronus Lynx migration & €49/mo Pro.",
     canonicalPath: "/",
     jsonLd,
     activeNav: "home",

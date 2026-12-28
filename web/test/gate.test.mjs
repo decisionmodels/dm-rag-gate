@@ -3,6 +3,12 @@ import test from "node:test";
 import http from "node:http";
 
 import { checkDeterministicCitations, runEvidenceGate, splitSentences } from "../lib/gate.mjs";
+import {
+  applySubscriptionLifecycleUpdate,
+  provisionWorkspaceForSession,
+  recordProUsage,
+  verifyProToken,
+} from "../lib/proStore.mjs";
 import { createApp } from "../server.mjs";
 
 test("splitSentences preserves abbreviations, decimals, and German ordinal dates", () => {
@@ -101,23 +107,41 @@ test("SSR routes, SEO metadata, sitemap, robots, and healthz respond cleanly", a
       "/sitemap.xml",
       "/robots.txt",
       "/healthz",
+      "/assets/og-card.png",
     ];
     for (const r of routes) {
       const resp = await fetch(`${base}${r}`, { headers: { "X-Internal-Test": "1" } });
       assert.equal(resp.status, 200, `Expected 200 for ${r}`);
+      if (r === "/assets/og-card.png") continue;
       const text = await resp.text();
       if (r === "/") {
         assert.match(text, /application\/ld\+json/);
+        assert.match(text, /og:image/);
         assert.match(text, /SoftwareApplication/);
         assert.match(text, /FAQPage/);
         assert.match(text, /DE296812612/);
         assert.match(text, /Verify Citations in EU-TEE/);
+        // M2: error container must appear BEFORE the hidden result panel
+        assert.ok(text.indexOf('id="checker-error"') < text.indexOf('id="result-panel"'));
+      }
+      if (r === "/pro") {
+        assert.match(text, /SoftwareApplication/);
+        assert.match(text, /<h2>What you get immediately after checkout<\/h2>/);
       }
       if (r === "/sitemap.xml") {
         assert.match(text, /patronus-lynx-alternative/);
         assert.match(text, /vs-aws-bedrock-groundedness/);
       }
     }
+
+    // m7: Invalid input returns 400 BEFORE consuming free quota
+    const badResp = await fetch(`${base}/api/check`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Internal-Test": "1" },
+      body: JSON.stringify({ passages: ["hello"], answer: "" }),
+    });
+    assert.equal(badResp.status, 400);
+    assert.equal(badResp.headers.get("x-ratelimit-remaining"), null);
 
     // Input validation on /api/check without server key returns 503 (never fake mock!)
     const noKeyResp = await fetch(`${base}/api/check`, {
@@ -126,7 +150,50 @@ test("SSR routes, SEO metadata, sitemap, robots, and healthz respond cleanly", a
       body: JSON.stringify({ passages: ["hello"], answer: "hello world." }),
     });
     assert.equal(noKeyResp.status, 503);
+
+    // >12 sentences rejected with 400 (never silently truncated and approved)
+    const manySentences = Array.from({ length: 14 }, (_, i) => `Claim number ${i + 1} is stated clearly.`).join(" ");
+    await assert.rejects(
+      () => runEvidenceGate({ passages: ["source"], answer: manySentences, apiKey: "s1_test_dummy" }),
+      (err) => err.status === 400 && err.code === "too_many_sentences"
+    );
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+test("M7 proStore enforces Stripe subscription deactivation and billing-period quota rollover", async () => {
+  const p1Start = 1760000000;
+  const p1End = p1Start + 30 * 86400;
+  const prov = provisionWorkspaceForSession({
+    sessionId: `cs_test_unit_${Date.now()}`,
+    customerId: "cus_test_1",
+    subscriptionId: `sub_test_unit_${Date.now()}`,
+    periodStart: p1Start,
+    periodEnd: p1End,
+    subscriptionStatus: "active",
+  });
+  const token = prov.raw_token;
+  const subId = prov.workspace.stripe_subscription_id;
+
+  // Active check passes and increments period usage
+  const v1 = await verifyProToken(token, { nowMs: (p1Start + 100) * 1000 });
+  assert.equal(v1.ok, true);
+  recordProUsage(v1.workspace);
+  assert.equal(v1.workspace.used_in_period, 1);
+
+  // Period rollover resets usage to 0
+  const p2Start = p1End;
+  const p2End = p2Start + 30 * 86400;
+  applySubscriptionLifecycleUpdate({ subscriptionId: subId, status: "active", periodStart: p2Start, periodEnd: p2End });
+  const v2 = await verifyProToken(token, { nowMs: (p2Start + 100) * 1000 });
+  assert.equal(v2.ok, true);
+  assert.equal(v2.workspace.used_in_period, 0);
+
+  // Cancellation immediately deactivates token
+  applySubscriptionLifecycleUpdate({ subscriptionId: subId, status: "canceled", periodStart: p2Start, periodEnd: p2End });
+  const v3 = await verifyProToken(token, { nowMs: (p2Start + 200) * 1000 });
+  assert.equal(v3.ok, false);
+  assert.equal(v3.status, 402);
+  assert.equal(v3.reason, "subscription_inactive");
 });

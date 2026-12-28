@@ -207,9 +207,16 @@ export async function checkRagEvidence({
     throw e;
   }
 
-  const sentences = splitSentences(answer, maxSentences);
+  const sentences = splitSentences(answer, maxSentences + 1);
   if (sentences.length === 0) {
     const e = new Error("Answer must contain at least one verifiable sentence.");
+    e.status = 400;
+    throw e;
+  }
+  if (sentences.length > maxSentences) {
+    const e = new Error(
+      `Answer exceeds maxSentences=${maxSentences}; split long answers or raise maxSentences rather than leaving sentences unchecked.`
+    );
     e.status = 400;
     throw e;
   }

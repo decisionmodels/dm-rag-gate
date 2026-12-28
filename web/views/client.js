@@ -68,7 +68,8 @@ out = verified_chain.invoke({"question": user_query})
 # out["decision"] -> "send" | "regenerate" | "escalate"`;
     }
     if (lang === "ts") {
-      return `import { checkRagEvidence } from "@decisionmodels/rag-gate";
+      return `// npm install github:decisionmodels/dm-rag-gate
+import { checkRagEvidence } from "@decisionmodels/rag-gate";
 
 const res = await checkRagEvidence({
   answer: draftedAnswer,
@@ -168,11 +169,18 @@ return escalateToSupportAgent(res.reason);`;
     badge.textContent = dec === "send" ? "✓ SEND" : dec === "regenerate" ? "↻ REGENERATE" : "⚑ ESCALATE";
     reasonEl.textContent = data.reason || "";
 
+    const citeChip = data.citation_check
+      ? data.citation_check.passed
+        ? `<span class="meta-chip">Citations: OK</span>`
+        : `<span class="meta-chip" style="color:var(--red);border-color:var(--red-border);">Citations: flagged</span>`
+      : "";
+
     metaEl.innerHTML = [
       `<span class="meta-chip">${escapeHtml(data.model || "reax-1.5")} (${escapeHtml((data.tier || "eu").toUpperCase())}${data.tee_attested ? " TEE" : ""})</span>`,
       `<span class="meta-chip">${escapeHtml(data.latency_ms)} ms</span>`,
       `<span class="meta-chip">${escapeHtml(data.supported_count)}/${escapeHtml(data.total_claims)} supported</span>`,
       `<span class="meta-chip">${escapeHtml(data.input_tokens)} tokens (~$${Number(data.est_cost_usd || 0).toFixed(5)})</span>`,
+      citeChip,
     ].join("");
 
     // Inline color-highlighted sentences
@@ -291,6 +299,16 @@ return escalateToSupportAgent(res.reason);`;
 
   // Stripe Checkout triggers
   document.querySelectorAll("[data-checkout-btn]").forEach((btn) => {
+    const checkboxId = btn.dataset.consentCheckbox;
+    if (checkboxId) {
+      const cb = document.getElementById(checkboxId);
+      if (cb) {
+        cb.addEventListener("change", () => {
+          const msgEl = document.getElementById(`${checkboxId}-error`);
+          if (msgEl && cb.checked) msgEl.style.display = "none";
+        });
+      }
+    }
     btn.addEventListener("click", async () => {
       const checkboxId = btn.dataset.consentCheckbox;
       if (checkboxId) {

@@ -54,7 +54,18 @@ export function isInternalRequest(req) {
   if (req.headers["x-internal-test"] === "1") return true;
   if (req.query?.internal === "1" || req.query?.qa === "1") return true;
   const ua = String(req.headers["user-agent"] || "").toLowerCase();
-  if (ua.includes("healthcheck") || ua.includes("uptime") || ua.includes("playwright") || ua.includes("headlesschrome")) {
+  if (
+    !ua ||
+    ua.includes("healthcheck") ||
+    ua.includes("uptime") ||
+    ua.includes("playwright") ||
+    ua.includes("headlesschrome") ||
+    ua.includes("curl/") ||
+    ua.includes("python-urllib") ||
+    ua.includes("bot") ||
+    ua.includes("crawler") ||
+    ua.includes("spider")
+  ) {
     return true;
   }
   return false;
