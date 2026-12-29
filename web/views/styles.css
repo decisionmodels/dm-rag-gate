@@ -40,6 +40,7 @@ body {
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 code, pre { font-family: var(--font-mono); }
+:not(pre) > code { overflow-wrap: anywhere; word-break: break-word; }
 
 .container {
   max-width: 1160px;
